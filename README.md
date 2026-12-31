@@ -42,7 +42,7 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 
 Questo repository è pubblico e contiene **solo il codice**: nessun dato personale.
 
-I viaggi stanno sul dispositivo e, dopo «Entra con Google», in una cartella del Google Drive di chi usa l'app. Il permesso richiesto è `drive.file`: l'app vede solo i file che crea lei, non il resto del Drive. Non c'è nessun server in mezzo.
+I viaggi stanno sul dispositivo e, dopo «Entra con Google», in una cartella del Google Drive di chi usa l'app. Il permesso richiesto è `drive.file`: l'app vede solo i file che crea lei, non il resto del Drive. I viaggi non passano da nessun server nostro. Chi entra ha un'iscrizione nel registro (`servizio/registro.js`, su Cloudflare): email, piano, date della chiave, ultimo giorno di uso e versione.
 
 Chi usava la vecchia versione con la chiave GitHub non perde niente: alla prima apertura i dati si copiano sul dispositivo e la chiave si cancella da lì.
 

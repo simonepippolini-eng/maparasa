@@ -106,6 +106,8 @@ async function permessoSilenzioso() {
   return tieni(s.permesso, s.durata);
 }
 
+export const permessoOra = () => permessoSilenzioso(); // lo usa il registro, per far controllare a Google di chi è l'email
+
 // ---------- Drive ----------
 async function drive(url, opz = {}, ritenta = 2) {
   const t = await permessoSilenzioso();

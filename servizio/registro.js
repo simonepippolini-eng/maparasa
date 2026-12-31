@@ -2,7 +2,7 @@
 // Chi è lo dice Google: la pagina manda il permesso che ha già per Drive, qui si controlla che sia stato dato a Maparasa e si chiede a Google di chi è. All'email scritta dalla pagina non si crede mai.
 //   env.DB       base dati D1 (servizio/registro.sql)
 //   env.FOUNDER  email del founder: un segreto di Cloudflare, mai nel codice
-const PROGETTO = '405477349920-', CASE = ['https://app.maparasa.com', 'https://simonepippolini-eng.github.io'], MESI_ALFA = 2, PIANI = ['alfa', 'base', 'pro', 'founder'];
+const PROGETTO = '405477349920-', CASE = ['https://app.maparasa.com', 'https://simonepippolini-eng.github.io'], MESI_ALFA = 2, MESI_FERMO = 24, PIANI = ['alfa', 'base', 'pro', 'founder'];
 const oggi = () => new Date().toISOString().slice(0, 10), dataOk = (g) => /^\d{4}-\d\d-\d\d$/.test(g || '') && !isNaN(Date.parse(g));
 export const traMesi = (g, n) => { const [a, m, d] = g.split('-').map(Number), u = new Date(Date.UTC(a, m - 1 + n + 1, 0)).getUTCDate(); return new Date(Date.UTC(a, m - 1 + n, Math.min(d, u))).toISOString().slice(0, 10); };
 class No extends Error { constructor(stato, m) { super(m); this.stato = stato; } }
@@ -22,11 +22,12 @@ const riga = (q) => ({ email: q.email, piano: q.piano, dal: q.alfa_dal, fino: q.
 
 async function fai(r, env, u) {
   const via = r.method + ' ' + u.pathname.slice(5), g = oggi();
-  if (via === 'POST apri') { const b = await corpo(r); await env.DB.prepare('INSERT INTO aperture (giorno, versione, tipo, quante) VALUES (?, ?, ?, 1) ON CONFLICT (giorno, versione, tipo) DO UPDATE SET quante = quante + 1').bind(g, versione(b.versione), b.tipo === 'app' ? 'app' : 'web').run(); return { ok: true }; }
+  if (via === 'POST apri') { if (!CASE.includes(r.headers.get('Origin'))) throw new No(403, 'origine'); const b = await corpo(r); await env.DB.prepare('INSERT INTO aperture (giorno, versione, tipo, quante) VALUES (?, ?, ?, 1) ON CONFLICT (giorno, versione, tipo) DO UPDATE SET quante = quante + 1').bind(g, versione(b.versione), b.tipo === 'app' ? 'app' : 'web').run(); return { ok: true }; }
   const e = await chiE(r), io = founder(env, e);
   if (via === 'POST io') {
     const b = await corpo(r);
     await env.DB.prepare('INSERT INTO iscritti (email, piano, alfa_dal, alfa_fino, creato, ultimo, versione) VALUES (?1, ?2, ?3, ?4, ?3, ?3, ?5) ON CONFLICT (email) DO UPDATE SET ultimo = ?3, versione = ?5').bind(e, io ? 'founder' : 'alfa', g, traMesi(g, MESI_ALFA), versione(b.versione)).run();
+    await env.DB.prepare('DELETE FROM iscritti WHERE ultimo < ?').bind(traMesi(g, -MESI_FERMO)).run(); // lo promette la privacy
     const q = await env.DB.prepare('SELECT * FROM iscritti WHERE email = ?').bind(e).first(); return riga({ ...q, piano: io ? 'founder' : q.piano === 'founder' ? 'base' : q.piano }); // founder lo dice solo il segreto
   }
   if (via === 'DELETE io') { await env.DB.prepare('DELETE FROM iscritti WHERE email = ?').bind(e).run(); return { ok: true }; }

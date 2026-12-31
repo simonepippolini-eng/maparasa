@@ -1,5 +1,22 @@
 [
   {
+    "v": "3.2",
+    "data": "2026-12-31",
+    "obbligo": true,
+    "it": [
+      "Entrando con Google hai la chiave alfa: tutto aperto e gratis per due mesi. Nel profilo vedi fino a quando vale.",
+      "Per ricordarla adesso esiste un'iscrizione: email, piano, date della chiave, ultimo giorno di uso e versione. I viaggi restano sul dispositivo e nel tuo Drive, e nessun altro li vede. Si cancella dal profilo.",
+      "Senza account si grattano i paesi, e basta. Se avevi già viaggi salvati solo qui, non perdi niente: entra con Google quando vuoi e ti seguono.",
+      "La pagina della privacy è aggiornata."
+    ],
+    "en": [
+      "Sign in with Google and you get the alpha key: everything open and free for two months. Your profile shows how long it lasts.",
+      "To remember it there is now a registration: email, plan, key dates, last day of use and version. Your trips stay on the device and in your Drive, and nobody else sees them. You can delete it from your profile.",
+      "Without an account you can scratch countries, and that's it. If you already had trips saved only here, you lose nothing: sign in with Google whenever you like and they follow you.",
+      "The privacy page is up to date."
+    ]
+  },
+  {
     "v": "3.1",
     "data": "2026-12-31",
     "obbligo": true,

@@ -36,6 +36,7 @@ import { mandaArchivio } from './archivio.js';
 import { avviaFeste, pillolaFeste } from './feste.js';
 import { cambioCasa } from './casa.js';
 import { avviaPiani, daiChiave, ospite, guardaOspite } from './piani.js';
+import { registrati } from './iscrizione.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -84,7 +85,8 @@ function pillole() {
 }
 // La prima schermata: si entra subito con Google, oppure si prova sapendo che non si salva niente
 function benvenuto() {
-  const dopo = () => { if (!ospite()) casaPrima(); }, casaPrima = () => { if ('geolocation' in navigator && !dati.zona && (!haDati() || app())) setTimeout(() => apriPosizione({ primo: true }), 350); }; // chi ha già i suoi viaggi va dritto alla mappa
+  // nell'app, entrati con Google, prima i permessi e poi la città di casa. Chi gratta e basta non dà nessun permesso
+  const dopo = () => { if (!ospite()) setTimeout(() => { if (!app() || !proponiPermessi(casaPrima, true)) casaPrima(); }, 300); }, casaPrima = () => { if ('geolocation' in navigator && !dati.zona && (!haDati() || app())) setTimeout(() => apriPosizione({ primo: true }), 350); }; // chi ha già i suoi viaggi va dritto alla mappa
   apriFoglio({ nome: 'benvenuto', titolo: 'Il tuo mondo, da grattare', vivo: false, alChiudere: () => { if (!cfg) mettiCfg({ modo: 'locale' }); }, corpo: (c, f) => metti(c, [
     h('p.testo', 'Il mondo è coperto d\'oro. Gratta i paesi che hai visitato, segna i posti e con chi c\'eri: ogni ritorno rende il metallo più prezioso.'),
     configurato() ? h('section.scelta', bottoneGoogle(() => { chiudiFoglio(f); dopo(); }), h('p.piccolo-testo', 'I viaggi si salvano nel tuo Google Drive e li ritrovi su ogni telefono e computer. L\'app vede solo i file che crea lei.', ' ', h('a', { href: 'privacy.html' }, 'Privacy'))) : null,
@@ -149,7 +151,7 @@ async function avvia() {
   ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('versione', (p) => { pillole(); $('conto').toggleAttribute('data-nuova', !!p); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('diario', () => { pillole(); const f = foglioAperto(); if (f && (f.nome === 'viaggi' || f.nome === 'attivita')) f.ridisegna(); }); ascolta('permessi', () => { occhio(); pillole(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); }); occhio();
-  ascolta('sincronizzato', () => { daiChiave(); mandaFoto(); mandaPercorsi(); mandaArchivio(); if (!toccata() && !foglioAperto()) casa(); });
+  ascolta('sincronizzato', () => { daiChiave(); registrati(); mandaFoto(); mandaPercorsi(); mandaArchivio(); if (!toccata() && !foglioAperto()) casa(); });
   ascolta('memoria-piena', () => avviso('Il dispositivo non ha più spazio per i dati del sito: libera memoria o collega Google.', { ms: 8000 }));
   alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; const dove = f ? foglioAperto().sezione || n : 'mappa', q = ['viaggi', 'attivita', 'ricordi'].includes(dove) ? dove : n === 'viaggio' ? 'viaggi' : n === 'giorno' || n === 'giri' || n === 'numero' ? 'attivita' : n ? '' : 'mappa'; for (const id of ['mappa', 'viaggi', 'attivita', 'ricordi']) $('b-' + id).setAttribute('aria-current', String(q === id)); });
   $('b-mappa').setAttribute('aria-current', 'true');
@@ -162,8 +164,7 @@ async function avvia() {
   if (new URLSearchParams(location.search).has('trasloco')) { history.replaceState(history.state, '', location.pathname); scriviLS('gev.permessi', null); scriviLS('gev.esatta', null); if (haDati()) setTimeout(() => avviso('Eccoti in Maparasa: c\'è tutto. Restano i permessi e i widget.', { ms: 9000 }), 1200); }
   const link = daIcona() || await daLink();
   if (!link && !cfg && !haDati()) {
-    // nell'app, la prima volta: prima di entrare si danno i permessi, poi si sceglie dove salvare
-    if (await aspettaApp()) { await guardaPermessi(); if (!proponiPermessi(() => setTimeout(benvenuto, 300), true)) benvenuto(); } else benvenuto();
+    if (await aspettaApp()) await guardaPermessi(); benvenuto();
   } else if (!cfg) mettiCfg({ modo: 'locale' });
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
   guardaOspite(bottoneGoogle); avviaAggiornamenti(); avviaApp(); setTimeout(() => { if (!collegato() || stato.s === 'ok') avviaPiani(); else { const via = ascolta('sincronizzato', () => { via(); avviaPiani(); }); } }, 1500); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
@@ -173,9 +174,9 @@ async function avvia() {
     // una cosa per volta: prima i permessi che mancano, poi la città di casa, poi i mezzi da ricontrollare
     const chiedi = () => { if (!dilloCorso()) import('./voli.js').then((m) => m.dilloVolo()).catch(() => {}); };
     const inFila = [spiegaRiordino, (poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; if (a && !foglioAperto()) chiedi(); }; // per ultima la domanda sul viaggio o sul volo, se nel frattempo il diario è stato letto
-    if (a) await guardaPermessi(); if (!link && cfg && haDati()) setTimeout(prossima, 2200);
+    if (a) await guardaPermessi(); if (!link && cfg && haDati() && !ospite()) setTimeout(prossima, 2200);
     if (!a) return; let ultimo = 0;
-    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi().then(tieniAccesa).catch(() => {}); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).catch(() => {}).then(aggiornaDiario).then(() => setTimeout(chiedi, 900)).catch(() => {}).then(() => scaricaFonti()).then((n) => { if (n > 0) { pillole(); avviso(tx`${plurale(n, 'attività nuova', 'attività nuove')} dalle app collegate`, { azione: 'Vedi', fai: () => apriAttivita({ parte: 'uscite' }), ms: 6000 }); } }).catch((e) => console.warn('fonti', e)); };
+    const guarda = () => { if (document.visibilityState !== 'visible' || ospite()) return; guardaPermessi().then(tieniAccesa).catch(() => {}); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).catch(() => {}).then(aggiornaDiario).then(() => setTimeout(chiedi, 900)).catch(() => {}).then(() => scaricaFonti()).then((n) => { if (n > 0) { pillole(); avviso(tx`${plurale(n, 'attività nuova', 'attività nuove')} dalle app collegate`, { azione: 'Vedi', fai: () => apriAttivita({ parte: 'uscite' }), ms: 6000 }); } }).catch((e) => console.warn('fonti', e)); };
     guarda(); document.addEventListener('visibilitychange', guarda);
   });
 }

@@ -19,6 +19,7 @@ import { app } from './diario.js';
 import { sceltaPosizione, siPuo } from './preciso.js';
 import { suAndroid, apriApp, cercaApp } from './app-android.js';
 import { rigaChiave } from './piani.js';
+import { iscrizione, founder, iscrizioneDetta, registrati, cancellaIscrizione } from './iscrizione.js';
 
 export const SFONDI = { nero: ['Nero', '#060607'], blu: ['Blu notte', '#071020'], grafite: ['Grafite', '#141619'] };
 export function applicaSfondo(n) { if (!SFONDI[n]) n = 'nero'; document.documentElement.dataset.sfondo = n; document.querySelector('meta[name="theme-color"]').content = SFONDI[n][1]; return n; }
@@ -29,11 +30,11 @@ export function bottoneGoogle(dopo) {
   caricaGoogle().catch(() => {}); // pronta prima del tocco: Safari apre la finestra solo se non si aspetta
   const b = h('button.primario', { type: 'button', style: 'background:#fff;color:#1f1f1f;width:100%', onclick: async () => {
     b.disabled = true;
-    try { const ok = await entra(); avviso(ok ? 'Collegato: i tuoi viaggi sono nel tuo Drive' : 'Collegato. Salvo appena possibile.'); mandaFoto(); if (dopo) dopo(); }
+    try { const ok = await entra(); iscrizioneDetta(); registrati(); avviso(ok ? 'Collegato: i tuoi viaggi sono nel tuo Drive' : 'Collegato. Salvo appena possibile.'); mandaFoto(); if (dopo) dopo(); }
     catch (e) { avviso(e.message, { ms: 6000 }); }
     b.disabled = false;
   } }, G(), 'Entra con Google');
-  return b;
+  return h('div', b, h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Entrando ti iscrivi: conservo email, piano, date della chiave, ultimo giorno di uso e versione. I viaggi no.', ' ', h('a', { href: 'privacy.html' }, 'Privacy')));
 }
 function sezioneAccount(f) {
   if (!collegato()) return h('section.sezione', { style: 'margin-top:0' }, h('p.testo', cfg && cfg.daGithub ? 'I viaggi che stavano su GitHub sono su questo dispositivo. Entra con Google per tenerli nel tuo Drive.' : 'I viaggi sono solo su questo dispositivo. Entra con Google per ritrovarli ovunque: vanno in una cartella del tuo Drive e l\'app non vede nient\'altro.'),
@@ -72,7 +73,7 @@ export function apriAltro() {
   apriFoglio({ nome: 'altro', titolo: 'Profilo e impostazioni', corpo: (c, f) => {
     const a = app(), s = statoPermessi(), scelta = sceltaPosizione(), v = versioneMia(), nuova = versionePronta(), widget = window.__gevApp && window.__gevApp.widget, si = (x) => (x ? 'Accesi' : 'Spenti'), posto = (l) => apriPosizione({ solo: l }), orologi = h('em');
     if (a) import('./collega.js').then((m) => m.fonti()).then((l) => { if (l) orologi.textContent = [l.garmin ? 'Garmin' : '', l.salute ? dico('telefono') : ''].filter(Boolean).join(', '); }).catch(() => {});
-    metti(c, [sezioneOcchio(), sezioneAccount(f), rigaChiave(),
+    metti(c, [sezioneOcchio(), sezioneAccount(f), rigaChiave(), founder() ? gruppo('Founder', voce('persona', 'Iscritti', '', () => carica('./founder.js', (m) => m.apriFounder()))) : null,
       gruppo('Cosa registro', scelta ? h('div.imp.alta', h('div', icona('percorso', 21), h('span', 'Posizione'), h('button.testuale', { type: 'button', onclick: () => posto('segui') }, 'Dettagli')), scelta) : null,
         s && s.contapassi ? voce('scarpa', 'Passi e dislivello', si(s.passi), () => posto('passi')) : null, voce('collega', 'Orologio e salute', orologi, () => carica('./fonti.js', (m) => m.apriFonti())),
         voce('casa', 'Casa e lavoro', casaDetta(), () => posto('casa')), s && siPuo() ? voce('campana', 'Messaggi', si(s.precisoAvvisa !== false && s.notifiche), () => posto('messaggi')) : null),
@@ -80,7 +81,7 @@ export function apriAltro() {
         widget ? voce('mondo', 'Widget sulla Home', '', apriWidget) : suAndroid() ? voce('mondo', 'Metti il mappamondo sulla Home', '', apriApp) : null),
       gruppo('I tuoi dati', voce('cronologia', 'Carica il file di Google Maps', '', () => carica('./cronologia.js', (m) => m.apriCronologia())), voce('matita', 'Correggi come ti sei mosso', '', () => apriRevisione()), voce('scarica', 'Scarica una copia', '', scaricaCopia), voce('copia', 'Ripristina da una copia', '', ripristina), voce('cestino', 'Cancella i percorsi', '', cancellaPercorsi)),
       gruppo('L\'app', nuova ? voce('aggiorna', 'Aggiorna l\'app', nuova.v || '', apriNovita) : voce('aggiorna', 'Cerca aggiornamenti', v ? tx`Hai la ${v.v}` : '', (e) => cercaNuova(e.currentTarget)), voce('stella', 'Novità', '', apriNovita), voce('cerca', 'Dove trovo cosa', '', () => carica('./funzioni.js', (m) => m.apriGuida())), voce('righe', 'Privacy e crediti', '', apriInformazioni)),
-      collegato() ? h('div', { style: 'text-align:center;margin-top:18px' }, bottone('.testuale.pericolo', null, 'Esci da questo dispositivo', esciDaQui)) : null]);
+      collegato() ? h('div', { style: 'text-align:center;margin-top:18px' }, bottone('.testuale.pericolo', null, 'Esci da questo dispositivo', esciDaQui), iscrizione() ? bottone('.testuale.pericolo', null, 'Cancella l\'iscrizione', cancellaIscritto) : null) : null]);
   } });
 }
 // I widget che l'app sa mettere: li chiede il telefono, qui si sceglie quale
@@ -93,7 +94,7 @@ export function apriWidget() {
     h('p.piccolo-testo', { style: 'margin-top:14px' }, 'Sul mappamondo ogni cosa si tocca: l\'ora apre l\'orologio, il tempo il meteo, i passi le tue attività.')]) });
 }
 function apriInformazioni() {
-  apriFoglio({ nome: 'informazioni', titolo: 'Privacy e crediti', vivo: false, corpo: (c) => metti(c, [h('p.testo', 'I tuoi viaggi stanno su questo dispositivo e, se entri con Google, in una cartella del tuo Drive. Nessun altro li vede: nemmeno chi fa l\'app.'), h('p.testo', { style: 'margin-top:12px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')), h('h4', { style: 'margin-top:22px' }, 'Da dove vengono mappe e dati'),
+  apriFoglio({ nome: 'informazioni', titolo: 'Privacy e crediti', vivo: false, corpo: (c) => metti(c, [h('p.testo', 'I tuoi viaggi stanno su questo dispositivo e, se entri con Google, in una cartella del tuo Drive. Nessun altro li vede: nemmeno chi fa l\'app, che conserva solo la tua iscrizione.'), h('p.testo', { style: 'margin-top:12px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')), h('h4', { style: 'margin-top:22px' }, 'Da dove vengono mappe e dati'),
     h('p.piccolo-testo', 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap, GeoNames e, per i comuni italiani, Istat. Stazioni: Trainline (ODbL). Fermate della metro: OpenStreetMap (ODbL). Linee e orari: Transitous (transitous.org/sources). Numeri dei voli: adsbdb. Rotte dei voli: adsb.lol (ODbL). Meteo e quote delle città: Open-Meteo e Copernicus (CC BY 4.0). Mappe dei percorsi: OpenStreetMap. Dislivello e terreno in 3D: Mapterhorn (rilievi pubblici) e Terrain Tiles di Mapzen (SRTM, EU-DEM e altri). Strade in 3D: OpenFreeMap © OpenMapTiles, dati OpenStreetMap. Foto dall\'aereo: AGEA, basemap.at, PNOA, PDOK e Bayerische Vermessungsverwaltung (CC BY 4.0), swisstopo, IGN (Licence Ouverte), USGS. Foto dal satellite: Sentinel-2 cloudless di EOX (CC BY 4.0). Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]) });
 }
 // ---------- I dati: quello che entra, quello che esce, quello che si cancella ----------
@@ -114,5 +115,14 @@ async function cancellaPercorsi() {
 async function esciDaQui() {
   if (coda.length) await sincronizza();
   if (!await conferma({ titolo: 'Uscire?', testo: coda.length ? tx`${plurale(coda.length, 'modifica non è ancora salvata', 'modifiche non sono ancora salvate')} su Drive e ${coda.length === 1 ? 'andrà persa' : 'andranno perse'}.` : 'I viaggi restano nel tuo Drive e spariscono da questo dispositivo.', si: 'Esci', pericolo: true })) return;
+  await viaDaQui();
+}
+async function cancellaIscritto() {
+  if (coda.length) await sincronizza();
+  if (!await conferma({ titolo: 'Cancellare l\'iscrizione?', testo: 'Tolgo la tua email e la chiave dal registro ed esci da questo dispositivo. I viaggi restano nel tuo Drive: per cancellarli elimina la cartella.', si: 'Cancella', pericolo: true })) return;
+  try { await cancellaIscrizione(); } catch (e) { avviso('Non riesco a cancellarla: controlla la connessione e riprova', { ms: 6000 }); return; }
+  await viaDaQui(); avviso('Iscrizione cancellata');
+}
+async function viaDaQui() {
   esci(); await svuotaFoto(); await svuotaPercorsi(); await svuotaSalute(); await svuotaArchivio(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
 }

@@ -4,5 +4,6 @@
   "compatibility_date": "2026-12-01",
   "main": "servizio/indirizzo.js",
   "assets": { "directory": ".", "binding": "FILE", "html_handling": "none", "run_worker_first": ["/", "/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "maparasa-registro", "database_id": "c7dd5f2b-32a2-4769-a38c-4f5d4e85eff3" }],
   "routes": [{ "pattern": "app.maparasa.com", "custom_domain": true }]
 }

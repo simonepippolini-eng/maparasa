@@ -9,6 +9,7 @@ import { icona } from './icone.js';
 import { dati, cambia, haDati, cfg } from './dati.js';
 import { tx } from './lingua.js';
 import { configurato } from './drive.js';
+import { iscrizione, registrati, conta } from './iscrizione.js';
 
 const LS = 'gev.piani', ALFA = /^alfa (\d{4}-\d\d-\d\d)$/, BASE = { alfa: true, scaglioni: [], avvisi: [] };
 // Le parti dell'app che un piano può comprendere, con il nome che vede la persona
@@ -17,7 +18,9 @@ const pulisci = (p) => ({ alfa: !p || p.alfa !== false, scaglioni: (p && Array.i
 let P = pulisci(leggiLS(LS, BASE));
 // Da quando ha la chiave alfa; vuoto se non ce l'ha. Due dispositivi possono averla scritta in giorni diversi: vale il primo
 export const chiaveAlfa = () => dati.fatti.map((q) => (ALFA.exec(q) || [])[1]).filter(Boolean).sort()[0] || '';
-export const puo = (f, g = oggi()) => !P.scaglioni.some((s) => s.dal <= g && s.funzioni.includes(f) && !(s.alfa !== false && chiaveAlfa()));
+// Se il registro ha risposto almeno una volta vale quello, con la sua scadenza; altrimenti la chiave scritta nei dati
+const alfaValida = (g) => { const i = iscrizione(); return i ? i.piano === 'alfa' && i.fino >= g : !!chiaveAlfa(); }, pieno = () => ['founder', 'pro'].includes((iscrizione() || {}).piano);
+export const puo = (f, g = oggi()) => pieno() || !P.scaglioni.some((s) => s.dal <= g && s.funzioni.includes(f) && !(s.alfa !== false && alfaValida(g)));
 export function daiChiave() { if (P.alfa && !chiaveAlfa() && cfg && haDati()) cambia({ t: 'fatto', cosa: `alfa ${oggi()}` }); }
 // Senza account Google c'è solo la mappa da grattare. Chi aveva già viaggi o posti sul dispositivo non perde niente: resta tutto aperto finché non entra
 const LIBERE = new Set(['benvenuto', 'invito', 'grattata', 'cerca', 'conferma', 'app', 'novita', 'aggiorna', 'informazioni', 'guida', 'marchio', 'altro', 'preferenze', 'vedute', 'leggenda', 'legenda', 'avviso-piano', 'riordino']);
@@ -27,7 +30,9 @@ let entra = null;
 export function invito() { apriFoglio({ nome: 'invito', titolo: 'Entra per avere tutto', vivo: false, corpo: (c, f) => metti(c, [h('p.testo', 'Senza account puoi grattare i paesi, e basta: restano solo qui. Con Google hai viaggi, date, posti, film, attività e widget, salvati nel tuo Drive.'), entra ? entra(() => chiudiFoglio(f)) : null]) }); }
 export function guardaOspite(bottoneGoogle) { entra = bottoneGoogle; mettiGuardia((n) => { if (LIBERE.has(n) || !ospite()) return true; setTimeout(invito); return false; }); }
 // La riga nel profilo
-export const rigaChiave = () => { const g = chiaveAlfa(); return g ? h('div.chiave-alfa', icona('stella', 22), h('span', h('b', 'Chiave alfa'), h('small', tx`Tutto aperto e gratis, dal ${dataLunga(g)}. Se un giorno qualcosa cambia, te lo dico qui prima.`))) : null; };
+export const rigaChiave = () => { const g = chiaveAlfa(), i = iscrizione(), scatola = (t, d) => h('div.chiave-alfa', icona('stella', 22), h('span', h('b', t), h('small', d)));
+  if (i) return i.piano === 'founder' ? scatola('Chiave founder', 'Tutto aperto, sempre.') : i.piano === 'pro' ? scatola('Piano Pro', 'Tutto aperto.') : i.piano === 'base' ? scatola('Piano Base', 'I tuoi viaggi e i tuoi dati si vedono sempre.') : i.fino >= oggi() ? scatola('Chiave alfa', tx`Tutto aperto e gratis fino al ${dataLunga(i.fino)}. Prima che scada ti dico cosa succede.`) : scatola('Chiave alfa scaduta', tx`Valeva fino al ${dataLunga(i.fino)}. I tuoi viaggi e i tuoi dati si vedono sempre.`);
+  return g ? h('div.chiave-alfa', icona('stella', 22), h('span', h('b', 'Chiave alfa'), h('small', tx`Tutto aperto e gratis, dal ${dataLunga(g)}. Se un giorno qualcosa cambia, te lo dico qui prima.`))) : null; };
 // Una parte che adesso sta in un piano
 export function chiusa(f) { apriFoglio({ nome: 'piano', titolo: FUNZIONI[f] || 'Maparasa', vivo: false, corpo: (c, q) => metti(c, [h('p.testo', 'Questa parte adesso è in un piano a pagamento. I tuoi viaggi e i tuoi dati restano tuoi, e si vedono sempre.'), h('div.righe-bottoni', bottone('.primario', null, 'Ho capito', () => chiudiFoglio(q)))]) }); return null; }
 function avvisi() {
@@ -36,5 +41,5 @@ function avvisi() {
 }
 export async function avviaPiani() {
   try { const r = await fetch(`app/piani.json?t=${Date.now()}`, { cache: 'no-store' }); if (r.ok) { P = pulisci(await r.json()); scriviLS(LS, P); avvisa('piani'); } } catch (e) { /* senza rete vale quello che si sapeva */ }
-  daiChiave(); setTimeout(avvisi, 4000);
+  daiChiave(); conta(); registrati(); setTimeout(avvisi, 4000);
 }
