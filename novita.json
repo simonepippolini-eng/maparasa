@@ -1,5 +1,15 @@
 [
   {
+    "v": "3.6",
+    "data": "2026-12-31",
+    "it": [
+      "App Android 26: sui telefoni più lenti il widget restava un'immagine ferma e l'app poteva bloccarsi. Adesso compare subito un mappamondo fermo, poi comincia a girare."
+    ],
+    "en": [
+      "Android app 26: on slower phones the widget stayed a still picture and the app could freeze. Now a still globe shows straight away, then it starts to spin."
+    ]
+  },
+  {
     "v": "3.5",
     "data": "2026-12-31",
     "it": [
