@@ -18,6 +18,7 @@ import { mezziDaVedere, apriRevisione } from './tratte.js';
 import { app } from './diario.js';
 import { sceltaPosizione, siPuo } from './preciso.js';
 import { suAndroid, apriApp, cercaApp } from './app-android.js';
+import { rigaChiave } from './piani.js';
 
 export const SFONDI = { nero: ['Nero', '#060607'], blu: ['Blu notte', '#071020'], grafite: ['Grafite', '#141619'] };
 export function applicaSfondo(n) { if (!SFONDI[n]) n = 'nero'; document.documentElement.dataset.sfondo = n; document.querySelector('meta[name="theme-color"]').content = SFONDI[n][1]; return n; }
@@ -71,7 +72,7 @@ export function apriAltro() {
   apriFoglio({ nome: 'altro', titolo: 'Profilo e impostazioni', corpo: (c, f) => {
     const a = app(), s = statoPermessi(), scelta = sceltaPosizione(), v = versioneMia(), nuova = versionePronta(), widget = window.__gevApp && window.__gevApp.widget, si = (x) => (x ? 'Accesi' : 'Spenti'), posto = (l) => apriPosizione({ solo: l }), orologi = h('em');
     if (a) import('./collega.js').then((m) => m.fonti()).then((l) => { if (l) orologi.textContent = [l.garmin ? 'Garmin' : '', l.salute ? dico('telefono') : ''].filter(Boolean).join(', '); }).catch(() => {});
-    metti(c, [sezioneOcchio(), sezioneAccount(f),
+    metti(c, [sezioneOcchio(), sezioneAccount(f), rigaChiave(),
       gruppo('Cosa registro', scelta ? h('div.imp.alta', h('div', icona('percorso', 21), h('span', 'Posizione'), h('button.testuale', { type: 'button', onclick: () => posto('segui') }, 'Dettagli')), scelta) : null,
         s && s.contapassi ? voce('scarpa', 'Passi e dislivello', si(s.passi), () => posto('passi')) : null, voce('collega', 'Orologio e salute', orologi, () => carica('./fonti.js', (m) => m.apriFonti())),
         voce('casa', 'Casa e lavoro', casaDetta(), () => posto('casa')), s && siPuo() ? voce('campana', 'Messaggi', si(s.precisoAvvisa !== false && s.notifiche), () => posto('messaggi')) : null),

@@ -1,9 +1,11 @@
 // Un viaggio in 3D, tutto di fila: ogni spostamento con il suo mezzo, dalla porta di casa al ritorno. Le strade lunghe si guardano dall'alto, i pezzi più belli da vicino, e fra una scena e l'altra la camera non stacca mai.
 // Tutte le scene usano un motore solo (rilievo.js); se ne tengono pronte due o tre alla volta, così mentre se ne guarda una si prepara la prossima.
 import { LOC, dico, tx } from './lingua.js';
-import { limita, dataLunga, oggi } from './base.js';
+import { limita, dataLunga, oggi, leggiLS, scriviLS } from './base.js';
 import { avviso, chiudiFoglio } from './fogli.js';
-import { dateViaggio, nelViaggio } from './dati.js';
+import { dati, dateViaggio, nelViaggio, viaggioVero } from './dati.js';
+import { info } from './geo.js';
+import { finaleDi, durataOk } from './durata.js';
 import { distanzaKm } from './geo.js';
 import { caricaLuoghi } from './luoghi.js';
 import { quanti, passiDelViaggio } from './passi.js';
@@ -14,16 +16,28 @@ import { eTrek } from './trekking.js';
 import { sceltaDi, siVede, apriMontaggio } from './montaggio.js';
 import { scena3d, tempiDi, apriSorvolo, lontanoDaCasa, INSIEME } from './sorvolo.js';
 import { vistaPer } from './rilievo.js';
+import { puo, chiusa } from './piani.js';
 import { SANS } from './tela.js';
 
 const W = 1080, H = 1920, FETTA = 14, LUNGA = 45; // una fetta di strada da vicino: tanti chilometri; da LUNGA in su una strada si guarda dall'alto
 const giorno = (g) => new Date(g + 'T12:00:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long', ...(g.slice(0, 4) === oggi().slice(0, 4) ? {} : { year: 'numeric' }) });
 
+// ---------- Quanto dura ----------
+// Con una durata scelta tutto si stringe o si allarga insieme. Le strade lunghe, i voli e i passaggi si possono correre molto; da vicino, sotto i due secondi e mezzo non si capirebbe più niente
+const stringi = (p, k) => { const c = p.corsa || 0; return p.riepilogo ? c : k >= 1 ? c * k : Math.max(Math.min(c, p.larga || p.raccordo || p.m === 'aereo' ? 1.2 : 2.4), c * k); };
+const secondi = (parti, k, fine, svelta) => parti.reduce((s, p, i) => s + tempiDi({ ...p, svelta, corsa: stringi(p, k), catena: true, fine: i === parti.length - 1 ? fine : 0 }).durata - (i ? INSIEME : 0), 0);
+// Il passo giusto per stare in quei secondi; se non ci si sta nemmeno di corsa, resta il più svelto
+function ritmo(parti, dura) {
+  const fine = finaleDi(dura), cerca = (svelta) => { let a = 0.02, b = 2.2; if (secondi(parti, b, fine, svelta) <= dura) return { k: b, svelta }; for (let i = 0; i < 24; i++) { const k = (a + b) / 2; if (secondi(parti, k, fine, svelta) > dura) b = k; else a = k; } return { k: a, svelta }; }, piano = cerca(false); return piano.k < 0.6 ? cerca(true) : piano;
+}
+// Quanto verrebbe lungo davvero, coi passaggi fra una scena e l'altra: { s secondi, k passo }
+export function misura(parti0, dura) { const parti = parti0.map((p) => ({ ...p })); if (!parti.length) return { s: 0, k: 1 }; parti.push(riepilogo(parti, parti[parti.length - 1])); unisci(parti); const { k, svelta } = dura ? ritmo(parti, dura) : { k: 1, svelta: false }; return { s: 2 * Math.ceil(secondi(parti, k, finaleDi(dura), svelta) / 2 - 1e-6), k }; }
+
 // ---------- Più scene in fila, che si comportano come una sola ----------
-export function catena(parti0) {
-  const parti = parti0.map((p) => ({ ...p })); if (parti.length > 1) unisci(parti); const n = parti.length, credito = new Set(), motore = {}, capiente = !(typeof navigator !== 'undefined' && navigator.deviceMemory > 0 && navigator.deviceMemory < 6);
+export function catena(parti0, dura = 0) {
+  const parti = parti0.map((p) => ({ ...p })); if (parti.length > 1) unisci(parti); if (dura) { const { k, svelta } = ritmo(parti, dura); parti.forEach((p) => { p.corsa = stringi(p, k); p.svelta = svelta; }); parti[parti.length - 1].fine = finaleDi(dura); } const n = parti.length, credito = new Set(), motore = {}, capiente = !(typeof navigator !== 'undefined' && navigator.deviceMemory > 0 && navigator.deviceMemory < 6);
   const D = parti.map((p, i) => ({ ...p, catena: true, motore, ultima: i === n - 1, crediti: (l) => { l.forEach((c) => credito.add(c)); return [...credito]; } })), T = D.map(tempiDi), da = [0]; for (let i = 1; i < n; i++) da.push(da[i - 1] + T[i - 1].durata - INSIEME);
-  const giusto = 2 * Math.ceil((da[n - 1] + T[n - 1].stop) / 2) - da[n - 1] - T[n - 1].stop; D[n - 1].corsa += giusto; T[n - 1] = tempiDi(D[n - 1]); // il finale cade a inizio battuta
+  const giusto = 2 * Math.ceil((da[n - 1] + T[n - 1].durata) / 2 - 1e-6) - da[n - 1] - T[n - 1].durata; D[n - 1].corsa += giusto; T[n - 1] = tempiDi(D[n - 1]); // il finale cade a inizio battuta
   const durata = Math.round((da[n - 1] + T[n - 1].durata) * 10) / 10, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), sc = new Map(), mano = { giro: 0, alza: 0, zoom: 1 }; let ora = 0, livello = 0, chiusa = false, fermo = null, attesa = 0, orologio = 0;
   const quale = (t) => { let i = 0; while (i < n - 1 && t >= da[i + 1]) i++; return i; }, carica = (i) => {
     if (i < 0 || i >= n || chiusa) return null; if (sc.has(i)) return sc.get(i); const q = { s: null, ok: false, rotta: false, tolta: false, p: 0 }; sc.set(i, q); try { q.s = scena3d(D[i]); } catch (e) { q.rotta = q.ok = true; q.e = e; q.fatto = Promise.resolve(); return q; }
@@ -84,8 +98,9 @@ async function dividi(g, t, prima, dove, titolo, sotto) {
 }
 // Una tratta in auto o in treno di centinaia di chilometri
 export async function apriLunga(g, t) {
-  await caricaLuoghi(); const dest = arrivo(t), parti = await dividi(g, t, 0, t.km > 150 ? ['parte', 'bello', 'arriva'] : ['parte', 'arriva'], dest ? tx`${nome(t)}, verso ${dest}` : nome(t), dataLunga(g));
-  const ult = parti[parti.length - 1], ore = `${Math.floor(Math.round(t.min) / 60)}:${String(Math.round(t.min) % 60).padStart(2, '0')}`, p = puntaDi(t), fine = riepilogo(parti, ult); parti.push(fine); Object.assign(fine, { kmTutti: t.km, totali: [t.circa ? null : [tx`${ore} ore`, 'in tutto'], [`${Math.round(t.km / Math.max(t.min / 60, 0.1))} km/h`, 'di media'], p ? [`${p} km/h`, 'di punta'] : null, partenza(t) && dest ? [partenza(t), 'la partenza'] : null, dest ? [dest, 'l\'arrivo'] : null].filter(Boolean) }); return apriSorvolo({ parti });
+  const dura = durataOk(leggiLS('gev.dura-tratta', 0)), rifai = (f, d) => { scriviLS('gev.dura-tratta', d); chiudiFoglio(f); apriLunga(g, t); };
+  await caricaLuoghi(); const dest = arrivo(t), parti = await dividi(g, t, 0, dura && dura <= 20 ? [] : t.km > 150 && !(dura && dura <= 30) ? ['parte', 'bello', 'arriva'] : dura && dura <= 30 ? ['arriva'] : ['parte', 'arriva'], dest ? tx`${nome(t)}, verso ${dest}` : nome(t), dataLunga(g));
+  const ult = parti[parti.length - 1], ore = `${Math.floor(Math.round(t.min) / 60)}:${String(Math.round(t.min) % 60).padStart(2, '0')}`, p = puntaDi(t), fine = riepilogo(parti, ult); parti.push(fine); Object.assign(fine, { kmTutti: t.km, totali: [t.circa ? null : [tx`${ore} ore`, 'in tutto'], [`${Math.round(t.km / Math.max(t.min / 60, 0.1))} km/h`, 'di media'], p ? [`${p} km/h`, 'di punta'] : null, partenza(t) && dest ? [partenza(t), 'la partenza'] : null, dest ? [dest, 'l\'arrivo'] : null].filter(Boolean) }); return apriSorvolo({ parti, dura, rifai });
 }
 // L'ultima scena: la camera sale e si vede tutto il viaggio disegnato
 function riepilogo(parti, ult) {
@@ -101,29 +116,53 @@ export async function tratte3D(v) {
     for (const q of l) { let t = q.length > 1 ? insieme(q) : { ...q[0] }; t.circa = q.some((z) => z.circa); if (t.m === 'aereo' && t.punti.length < 4) t = { ...t, punti: arco(t.punti[0], t.punti[t.punti.length - 1]) }; if (t.punti.length < (t.km > 40 ? 2 : 4) || t.km < (aPiedi(t.m) ? 0.9 : 1.5)) { salto += t.km; continue; } const k = `${g}|${t.m}|${Math.round(t.km * 10) / 10}`, n = visti.get(k) || 0; visti.set(k, n + 1); T.push({ g, t, ch: n ? `${k}#${n}` : k, salto, trek: eTrek(g, t) }); salto = 0; }
   } return T;
 }
-const costo = ({ t }) => corsaDi(t.km, t.m, t.m === 'aereo' || t.km > 30) + 2.8, FINALE = 13;
+const costo = ({ t }, k = 1) => Math.max(1.2, corsaDi(t.km, t.m, t.m === 'aereo' || t.km > 30) * k) + 2.8, FINALE = 13;
 // Chi si vede. Se la persona non ha detto niente sceglie l'app, in circa tempo secondi: i voli, le strade lunghe e i trekking ci sono sempre; la stessa strada fatta due volte vale meno
-export function scelti(T, S, tempo = 90) {
+export function scelti(T, S, tempo = 90, k = 1) {
   if (S && !S.auto) return T.map((q, i) => ({ q, i })).filter(({ q }) => siVede(q, S));
   const voto = ({ t, trek }, i) => (t.m === 'aereo' ? 12 : trek ? 9 : aPiedi(t.m) ? 3.6 + Math.min(2.4, t.km / 3) : t.km > LUNGA ? 7 + Math.min(3, t.km / 150) : 1.5 + t.km / 14) + (i === 0 || i === T.length - 1 ? 1.5 : 0), cand = T.map((q, i) => ({ q, i, w: voto(q, i) })).filter((z) => aPiedi(z.q.t.m) || z.q.t.km >= 4), presi = []; let speso = 0;
-  while (cand.length) { cand.sort((a, b) => b.w - a.w); const z = cand.shift(); if (z.w < 1.3) break; const c = costo(z.q); if (presi.length && speso + c > tempo) { if (z.w < 6) continue; if (speso + c > tempo * 1.35) continue; } presi.push(z); speso += c; const p = z.q.t.punti; cand.forEach((y) => { const r = y.q.t.punti, vic = (a, b) => distanzaKm(a, b) < 5; if (y.q.t.m === z.q.t.m) y.w *= 0.94; if (y.q.t.m !== 'aereo' && ((vic(p[0], r[0]) && vic(p[p.length - 1], r[r.length - 1])) || (vic(p[0], r[r.length - 1]) && vic(p[p.length - 1], r[0])))) y.w *= y.q.t.km > LUNGA ? 0.8 : 0.45; }); }
+  while (cand.length) { cand.sort((a, b) => b.w - a.w); const z = cand.shift(); if (z.w < (z.q.v ? 0.5 : 1.3)) break; const c = costo(z.q, k); if (presi.length && speso + c > tempo) { if (z.w < 6) continue; if (speso + c > tempo * 1.35) continue; } presi.push(z); speso += c; const p = z.q.t.punti; cand.forEach((y) => { const r = y.q.t.punti, vic = (a, b) => distanzaKm(a, b) < 5; if (y.q.t.m === z.q.t.m) y.w *= 0.94; if (z.q.v && y.q.v === z.q.v) y.w *= 0.5; /* in un anno si passa da tutti i viaggi, non si resta in uno solo */ if (y.q.t.m !== 'aereo' && ((vic(p[0], r[0]) && vic(p[p.length - 1], r[r.length - 1])) || (vic(p[0], r[r.length - 1]) && vic(p[p.length - 1], r[0])))) y.w *= y.q.t.km > LUNGA ? 0.8 : 0.45; }); }
   return presi.sort((a, b) => a.i - b.i);
 }
 export const durata3D = (l) => Math.round(Math.min(TROPPO, l.reduce((s, q) => s + costo(q), 0)) + FINALE);
 const TROPPO = 200; // oltre questi secondi ogni pezzo si accorcia
+// Con una durata scelta: i pezzi che ci stanno a un passo ancora bello da vedere. Se la persona ha scelto i pezzi restano tutti, e si corre
+function entroI(T, S, dura) {
+  if (!dura || (S && !S.auto)) return scelti(T, S); const k = dura <= 30 ? 0.3 : dura <= 60 ? 0.42 : dura <= 90 ? 0.6 : dura <= 120 ? 0.75 : 0.9; let tempo = dura - finaleDi(dura) - 2, l = [];
+  for (let i = 0; i < 14; i++) { l = scelti(T, null, tempo, k); if (l.length < 2 || misura(l.map((z) => intera(z.q)), dura).k >= k * 0.8) break; tempo *= 0.86; } return l;
+}
+const intera = ({ g, t, prima = 0 }, tit = '', sotto = '') => pezzo(g, t, 0, 1, prima, tit, sotto);
+// Quello che serve al foglio delle scelte: quali pezzi metterebbe l'app in quel tempo, e quanto verrebbe lungo con quelli accesi
+export const daSola = (T, dura = 0) => new Set(entroI(T, null, dura).map((z) => z.q.ch));
+export const quantoDura = (l, dura = 0) => (dura ? misura(l.map((q) => intera(q)), dura).s : durata3D(l));
+// Tutti i viaggi di un anno, uno dietro l'altro. A ogni pezzo resta attaccato il suo viaggio
+export const viaggiDi = (anno) => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter(({ v, d }) => d.dal && d.dal.startsWith(anno) && d.dal <= oggi() && viaggioVero(v)).sort((a, b) => a.d.dal.localeCompare(b.d.dal) || String(a.d.al).localeCompare(String(b.d.al))).map((q) => q.v);
+export async function tratteAnno(anno) { const T = [], visti = new Set(); for (const v of viaggiDi(anno)) for (const q of await tratte3D(v)) { const chi = `${q.g}|${Math.round(q.t.o)}|${q.t.m}`; if (visti.has(chi)) continue; visti.add(chi); /* due viaggi che si toccano nello stesso giorno */ T.push({ ...q, v, ch: `${v.id}|${q.ch}` }); } return T; }
+export const siPuoAnno3D = (anno) => viaggiDi(anno).some((v) => (v.mosse || []).some((q) => q.p && q.m !== 'aereo' && q.km > 1));
 // Per il foglio delle scelte: le voci, e quali metterebbe l'app da sola
-export async function voci3D(v) { const T = await tratte3D(v), app = new Set(scelti(T, null).map((z) => z.q.ch)); return T.map((q) => ({ ...q, m: q.t.m, km: q.t.km, da: { n: partenza(q.t) }, a: { n: arrivo(q.t) }, app: app.has(q.ch) })); }
-// tempo: quanti secondi si hanno, finale escluso. S: cosa ha scelto la persona
-export async function tappeDi(v, S = null, tempo = 90) {
-  const T = await tratte3D(v), presi = scelti(T, S, tempo), via = S && !S.auto ? S.via : new Set(); if (!presi.length) return []; let km = 0; T.forEach((q) => { km += q.salto; q.prima = km; if (!via.has(q.ch)) km += q.t.km; }); // spento dalla persona vuol dire fuori anche dal conto
-  let speso = presi.reduce((s, z) => s + costo(z.q), 0); const vic = new Map(), stretto = limita(TROPPO / speso, 0.5, 1); // dove si scende a guardare da vicino, finché c'è tempo
+export async function voci3D(v, anno = '', dura = 0) { const T = anno ? await tratteAnno(anno) : await tratte3D(v), app = daSola(T, dura); return T.map((q) => ({ ...q, m: q.t.m, km: q.t.km, da: { n: partenza(q.t) }, a: { n: arrivo(q.t) }, app: app.has(q.ch) })); }
+// tempo: quanti secondi si hanno, finale escluso. S: cosa ha scelto la persona, durata compresa. T: le tratte, se si hanno già (un anno intero)
+export async function tappeDi(v, S = null, tempo = 90, T = null) {
+  const dura = (S && S.dura) || 0, fila = !!T; T = T || await tratte3D(v); const presi = dura ? entroI(T, S, dura) : scelti(T, S, tempo, fila ? 0.7 : 1), via = S && !S.auto ? S.via : new Set(); if (!presi.length) return []; let km = 0; T.forEach((q) => { km += q.salto; q.prima = km; if (!via.has(q.ch)) km += q.t.km; }); // spento dalla persona vuol dire fuori anche dal conto
+  if (dura) tempo = dura - finaleDi(dura) - 2; let speso = dura ? misura(presi.map((z) => intera(z.q)), 0).s - 15 : presi.reduce((s, z) => s + costo(z.q), 0); const vic = new Map(), stretto = dura ? 1 : limita(TROPPO / speso, 0.5, 1); // dove si scende a guardare da vicino, finché c'è tempo
   const lunghe = presi.filter((z) => z.q.t.km > LUNGA && !['aereo', 'nave', 'metro'].includes(z.q.t.m)), piano = []; if (lunghe[0]) piano.push([lunghe[0], 'parte'], [lunghe[0], 'arriva']); lunghe.slice().sort((a, b) => b.q.t.km - a.q.t.km).forEach((z) => { if (z.q.t.km > 110) piano.push([z, 'bello']); }); if (lunghe.length > 1) piano.push([lunghe[lunghe.length - 1], 'arriva']); piano.forEach(([z, che]) => { const c = che === 'bello' ? 19 : 11; if (speso + c > tempo) return; speso += c; vic.set(z, [...(vic.get(z) || []), che]); });
-  const parti = []; for (const z of presi) { const { g, t, prima, trek } = z.q, dest = arrivo(t), qui = aPiedi(t.m) ? meta(t.punti) : '', tit = t.m === 'aereo' ? [partenza(t), dest].filter(Boolean).join(' – ') || nome(t) : aPiedi(t.m) ? [dico(trek ? 'Trekking' : NOMI[t.m]), qui].filter(Boolean).join(', ') : dest ? tx`${nome(t)}, verso ${dest}` : nome(t); parti.push(...(vic.has(z) ? await dividi(g, t, prima, vic.get(z), tit, giorno(g)) : [pezzo(g, t, 0, 1, prima, tit, giorno(g))])); } if (stretto < 1) parti.forEach((p) => { p.corsa = Math.max(3.6, p.corsa * stretto); }); return parti;
+  const parti = []; let ora = null; for (const z of presi) { const { g, t, prima, trek } = z.q, dest = arrivo(t), qui = aPiedi(t.m) ? meta(t.punti) : ''; let tit = t.m === 'aereo' ? [partenza(t), dest].filter(Boolean).join(' – ') || nome(t) : aPiedi(t.m) ? [dico(trek ? 'Trekking' : NOMI[t.m]), qui].filter(Boolean).join(', ') : dest ? tx`${nome(t)}, verso ${dest}` : nome(t), sotto = giorno(g); if (z.q.v && z.q.v !== ora) { ora = z.q.v; [tit, sotto] = [ora.nome, tit]; } /* in un anno, il primo pezzo di ogni viaggio porta il nome del viaggio */ parti.push(...(vic.has(z) ? await dividi(g, t, prima, vic.get(z), tit, sotto) : [pezzo(g, t, 0, 1, prima, tit, sotto)])); } if (stretto < 1) parti.forEach((p) => { p.corsa = Math.max(3.6, p.corsa * stretto); }); return parti;
 }
 export async function apriViaggio3D(v) {
+  if (!puo('3d')) return chiusa('3d');
   avviso('Metto in fila il viaggio…'); const quale = { viaggio: v.id, tre: true }, S = sceltaDi(quale), T = await tratte3D(v), parti = await tappeDi(v, S), rifai = (f) => { chiudiFoglio(f); apriViaggio3D(v); };
   if (!parti.length) { if (T.length) { avviso('Hai spento tutto: scegli almeno uno spostamento'); apriMontaggio(quale, () => apriViaggio3D(v)); return null; } avviso('Di questo viaggio non ho le strade: qui il 3D non si può fare', { ms: 6000 }); return null; }
   const d = dateViaggio(v), n = d.dal && d.al ? Math.round((Date.parse(d.al) - Date.parse(d.dal)) / 864e5) + 1 : 0, p = passiDelViaggio(v.id), ult = parti[parti.length - 1], prima = parti[0], tolti = S.auto ? [] : T.filter((q) => S.via.has(q.ch)), meno = (m) => tolti.filter((q) => !m || q.t.m === m).reduce((s, q) => s + q.t.km, 0); prima.sotto = [prima.titolo, prima.sotto].filter(Boolean).join(', '); prima.titolo = v.nome;
   const fine = riepilogo(parti, ult); parti.push(fine); Object.assign(fine, { kmTutti: Math.max(0, kmMosse(v) - meno()), totali: [n > 1 ? [String(n), 'giorni'] : null, ...perMezzo(v.mosse || []).map((z) => ({ ...z, km: z.km - meno(z.m) })).filter((z) => z.km >= 1).slice(0, 4).map((z) => [`${quanti(z.km)} km`, dico(MEZZI[z.m]).toLowerCase()]), p && p.n ? [quanti(p.n), 'passi'] : null].filter(Boolean) });
-  return apriSorvolo({ parti, scegli: T.length > 1 ? { fuori: T.length - scelti(T, S).length, apri: (f) => apriMontaggio(quale, () => rifai(f)) } : null });
+  return apriSorvolo({ parti, dura: S.dura, scegli: { solo: T.length < 2, fuori: S.auto ? T.length - daSola(T, S.dura).size : T.length - scelti(T, S).length, apri: (f) => apriMontaggio(quale, () => rifai(f)) } });
+}
+// Un anno intero in 3D: i pezzi migliori di ogni viaggio, in fila
+export async function apriAnno3D(anno) {
+  if (!puo('3d')) return chiusa('3d');
+  avviso(tx`Metto in fila il ${anno}…`); const quale = { anno, tre: true }, S = sceltaDi(quale), T = await tratteAnno(anno), parti = await tappeDi(null, S, 90, T), rifai = (f) => { chiudiFoglio(f); apriAnno3D(anno); };
+  if (!parti.length) { if (T.length) { avviso('Hai spento tutto: scegli almeno uno spostamento'); apriMontaggio(quale, () => apriAnno3D(anno)); return null; } avviso('Di quest\'anno non ho le strade: qui il 3D non si può fare', { ms: 6000 }); return null; }
+  const fuori = S.auto ? [] : T.filter((q) => S.via.has(q.ch)), meno = (m) => fuori.filter((q) => restano.includes(q.v) && (!m || q.t.m === m)).reduce((s, q) => s + q.t.km, 0), restano = viaggiDi(anno).filter((v) => T.some((q) => q.v === v && !fuori.includes(q))), mosse = restano.flatMap((v) => v.mosse || []), paesi = new Set(restano.flatMap((v) => v.paesi || []).filter((k) => info(k).n)), prima = parti[0];
+  prima.sotto = [prima.titolo, prima.sotto].filter(Boolean).join(', '); prima.titolo = tx`Il mio ${anno}`; const fine = riepilogo(parti, parti[parti.length - 1]); parti.push(fine);
+  Object.assign(fine, { kmTutti: Math.max(0, restano.reduce((s, v) => s + kmMosse(v), 0) - meno()), totali: [[String(restano.length), restano.length === 1 ? 'viaggio' : 'viaggi'], paesi.size ? [String(paesi.size), paesi.size === 1 ? 'paese' : 'paesi'] : null, ...perMezzo(mosse).map((z) => ({ ...z, km: z.km - meno(z.m) })).filter((z) => z.km >= 1).slice(0, 4).map((z) => [`${quanti(z.km)} km`, dico(MEZZI[z.m]).toLowerCase()])].filter(Boolean) });
+  return apriSorvolo({ parti, dura: S.dura, scegli: { solo: T.length < 2, fuori: S.auto ? T.length - daSola(T, S.dura).size : T.length - scelti(T, S).length, apri: (f) => apriMontaggio(quale, () => rifai(f)) } });
 }

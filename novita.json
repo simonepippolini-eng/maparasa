@@ -1,5 +1,24 @@
 [
   {
+    "v": "3.1",
+    "data": "2026-12-31",
+    "obbligo": true,
+    "it": [
+      "Adesso scegli tu quanto dura un film: venti secondi, mezzo minuto, uno, due o tre. Vale per il film dal satellite, per i viaggi in 3D e per la singola strada. Più è corto, più si va veloci: le strade lunghe si corrono, da vicino si rallenta.",
+      "L'anno intero in 3D: in Ricordi, «Il 2026 in 3D» mette in fila i pezzi migliori di ogni viaggio e passa da uno all'altro volando. Anche il video del racconto dell'anno si può accorciare.",
+      "I fuochi di Capodanno non si spengono più: fra le 13 e le 14 del 31 dicembre sul widget mancava un pezzo di mondo, le Figi e la Kamchatka. Adesso, dal primo paese che festeggia all'ultimo, un posto coi fuochi c'è sempre.",
+      "Chi entra adesso ha la chiave alfa: tutto aperto e gratis. La trovi nel profilo.",
+      "Gli aggiornamenti importanti non aspettano più: l'app si ferma e si aggiorna da sola, e le tue cose restano dove sono."
+    ],
+    "en": [
+      "You now choose how long a film is: twenty seconds, half a minute, one, two or three. It works for the satellite film, for trips in 3D and for a single route. The shorter it is, the faster it goes: long roads rush by, close-ups slow down.",
+      "The whole year in 3D: in Memories, “2026 in 3D” lines up the best parts of every trip and flies from one to the next. The video of your year’s story can be made shorter too.",
+      "New Year fireworks no longer go out: between 13:00 and 14:00 Italian time on 31 December the widget was missing a piece of the world, Fiji and Kamchatka. Now, from the first country to celebrate to the last, there’s always somewhere with fireworks.",
+      "Whoever joins now gets the alpha key: everything open and free. You’ll find it in your profile.",
+      "Important updates no longer wait: the app stops and updates by itself, and your things stay where they are."
+    ]
+  },
+  {
     "v": "3.0",
     "data": "2026-12-31",
     "it": [

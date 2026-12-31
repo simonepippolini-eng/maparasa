@@ -1,7 +1,8 @@
 // Versioni: a ogni apertura l'app guarda se ce n'è una nuova, la prepara di nascosto e la propone dicendo cosa cambia.
-// Le novità stanno in novita.json: la copia in uso dice che versione hai, quella appena scaricata dice cosa arriva.
+// Le novità stanno in novita.json: la copia in uso dice che versione hai, quella appena scaricata dice cosa arriva. Una versione con "obbligo": true non si propone: l'app si ferma e si aggiorna da sola.
+// L'app Android fa lo stesso per conto suo (Rinnova.java), guardando «minima» in app/versione.json; alle app di prima, che non lo sanno fare, la porta gliela chiude questa pagina.
 import { LINGUA, tx } from './lingua.js';
-import { avvisa, dataLunga, leggiLS, scriviLS } from './base.js';
+import { avvisa, dataLunga, leggiLS, scriviLS, pausa } from './base.js';
 import { h, metti, apriFoglio, avviso, foglioAperto } from './fogli.js';
 import { haDati } from './dati.js';
 
@@ -20,7 +21,23 @@ async function trovata() {
   if (daSolo) { aggiorna(); return; }
   const l = await novitaScaricate().catch(() => null), i = l && mia ? l.findIndex((x) => x.v === mia[0].v) : -1;
   pronta = { v: l ? l[0].v : '', lista: l ? l.slice(0, i < 0 ? 1 : Math.max(1, i)) : [] };
+  if (pronta.lista.some((x) => x.obbligo) && obbliga()) return;
   avvisa('versione', pronta); proponi();
+}
+// ---------- Gli aggiornamenti che non aspettano ----------
+let aperta = Date.now(), ferma = null; // aperta: da quando la persona è davanti all'app
+function chiudiPorta(testo, bottone = null) { if (!ferma) { ferma = h('div.ferma', { role: 'alertdialog', 'aria-modal': 'true' }); document.body.append(ferma); } ferma.replaceChildren(h('div', h('img', { src: 'marchio.svg', alt: '', width: 96, height: 96 }), h('h1', 'Aggiornamento importante'), h('p', { role: 'status' }, testo), bottone)); }
+// Appena aperta si ferma subito; se invece la persona sta scrivendo qualcosa, aspetta che chiuda il pannello. Due giri a vuoto di fila e si torna alla proposta di sempre: nessuno resta chiuso fuori
+function obbliga() {
+  let giri = 0; try { giri = +sessionStorage.getItem('gev.obbligo') || 0; } catch (e) { /* senza memoria */ } if (giri >= 2) return false;
+  const via = () => { if (foglioAperto() && Date.now() - aperta > 20000) { setTimeout(via, 1500); return; } try { sessionStorage.setItem('gev.obbligo', String(giri + 1)); } catch (e) { /* pazienza */ } chiudiPorta('Ci vogliono pochi secondi, e le tue cose restano dove sono.'); aggiorna(); }; via(); return true;
+}
+const numero = (v) => String(v || '').split('.').map(Number), prima = (a, b) => { const x = numero(a), y = numero(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
+// L'app Android prima della 3.1 sa solo proporre: se il sito ne chiede una più nuova, ci si ferma qui e l'aggiornamento parte da questo pulsante
+export async function fermaApp() {
+  for (let i = 0; i < 40 && !(window.__gevApp && window.__gevApp.versione); i++) { if (!/; wv\)/.test(navigator.userAgent)) return false; await pausa(250); } const a = window.__gevApp; if (!a || !a.versione || !prima(a.versione, '3.1') || !navigator.onLine) return false;
+  const v = await fetch(`app/versione.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null); if (!v || !(v.minima >= 21) || !(v.versione >= v.minima)) return false;
+  const parti = () => a.cerca().catch(() => {}); chiudiPorta('Con questa versione non si va più avanti. Scarico quella nuova e Android ti chiede di installarla: tocca Aggiorna, le tue cose restano dove sono. Dalla prossima farà tutto da sola.', h('button.primario', { type: 'button', onclick: parti }, 'Aggiorna')); parti(); return true;
 }
 function proponi() {
   if (!pronta || foglioAperto()) return; // con un pannello aperto non disturbo: resta la pillola sulla mappa
@@ -59,9 +76,11 @@ export async function avviaAggiornamenti({ cornice = false } = {}) {
   avvisa('versione', pronta);
   const v = versioneMia(), vista = leggiLS('gev.versione', '');
   if (v && v.v !== vista) {
+    try { sessionStorage.removeItem('gev.obbligo'); } catch (e) { /* pazienza */ }
     scriviLS('gev.versione', v.v);
     if (!cornice && (vista || haDati()) && !foglioAperto()) avviso(tx`Ora hai la versione ${v.v}`, { azione: 'Novità', fai: apriNovita, ms: 9000 });
   }
+  if (!cornice) fermaApp();
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
   sw().addEventListener('controllerchange', () => { if (chiesto) location.reload(); });
   try { reg = await sw().register('sw.js'); } catch (e) { return; }
@@ -72,7 +91,7 @@ export async function avviaAggiornamenti({ cornice = false } = {}) {
   cercaAggiornamenti();
   // sul telefono l'app resta in memoria: riaprirla non la fa ripartire, quindi si controlla anche quando torna davanti
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') return; aperta = Date.now();
     if (pronta) { if (Date.now() - proposta > 5 * 60 * 1000) proponi(); } else if (Date.now() - controllata > 60 * 1000) cercaAggiornamenti();
   });
   window.addEventListener('online', () => { if (!pronta) cercaAggiornamenti(); });

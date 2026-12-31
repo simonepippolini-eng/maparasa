@@ -5,7 +5,7 @@ import { h, metti, apriFoglio, chiudiFoglio, chiudiTutti, avviso, alCambioFogli,
 import { icona } from './icone.js';
 import { caricaMondo, daAlpha2, info } from './geo.js';
 import { scordaLarghezze } from './dettagli.js';
-import { apriDati, dati, cfg, mettiCfg, statistiche, visto, haDati } from './dati.js';
+import { apriDati, dati, cfg, cambia, mettiCfg, statistiche, visto, haDati } from './dati.js';
 import { METALLI, css } from './metalli.js';
 import { avviaVista, ilGlobo, mappa, mondoS, centra, margini, entraPaese, rinfrescaVista, casa, zoom, toccata } from './vista.js';
 import { apriVedute, avviaVedute, scelta } from './vedute.js';
@@ -34,6 +34,8 @@ import { proponiRevisione, mezziDaVedere } from './tratte.js';
 import { daRicaricare, apriCronologia, novitaDalFile, apriNovitaDalFile, rileggiSeServe } from './cronologia.js';
 import { mandaArchivio } from './archivio.js';
 import { avviaFeste, pillolaFeste } from './feste.js';
+import { cambioCasa } from './casa.js';
+import { avviaPiani, daiChiave } from './piani.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -128,9 +130,9 @@ async function avvia() {
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-  await preparaLingua();
+  await preparaLingua(); if (await cambioCasa()) return;
   try { await caricaMondo(); } catch (e) { $('avvio-testo').replaceChildren('Non riesco a scaricare la mappa. Controlla la connessione. ', h('button.secondario', { type: 'button', style: 'margin-top:16px', onclick: () => location.reload() }, 'Riprova')); return; }
-  apriDati();
+  apriDati(); { const u = leggiLS('gev.da-unire', null); if (u) { cambia({ t: 'unisci', dati: u }); scriviLS('gev.da-unire', null); } } // quello che aveva al vecchio indirizzo, se qui aveva già cominciato
   comandi(); mostraConto();
   avviaVista({
     paese: async (k) => { if (!visto(k)) { apriGrattata({ k }, { dopo: dopoPaese }); return; } if (!await entraPaese(k)) apriPaese(k); },
@@ -147,7 +149,7 @@ async function avvia() {
   ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('versione', (p) => { pillole(); $('conto').toggleAttribute('data-nuova', !!p); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('diario', () => { pillole(); const f = foglioAperto(); if (f && (f.nome === 'viaggi' || f.nome === 'attivita')) f.ridisegna(); }); ascolta('permessi', () => { occhio(); pillole(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); }); occhio();
-  ascolta('sincronizzato', () => { mandaFoto(); mandaPercorsi(); mandaArchivio(); if (!toccata() && !foglioAperto()) casa(); });
+  ascolta('sincronizzato', () => { daiChiave(); mandaFoto(); mandaPercorsi(); mandaArchivio(); if (!toccata() && !foglioAperto()) casa(); });
   ascolta('memoria-piena', () => avviso('Il dispositivo non ha più spazio per i dati del sito: libera memoria o collega Google.', { ms: 8000 }));
   alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; const dove = f ? foglioAperto().sezione || n : 'mappa', q = ['viaggi', 'attivita', 'ricordi'].includes(dove) ? dove : n === 'viaggio' ? 'viaggi' : n === 'giorno' || n === 'giri' || n === 'numero' ? 'attivita' : n ? '' : 'mappa'; for (const id of ['mappa', 'viaggi', 'attivita', 'ricordi']) $('b-' + id).setAttribute('aria-current', String(q === id)); });
   $('b-mappa').setAttribute('aria-current', 'true');
@@ -164,7 +166,7 @@ async function avvia() {
     if (await aspettaApp()) { await guardaPermessi(); if (!proponiPermessi(() => setTimeout(benvenuto, 300), true)) benvenuto(); } else benvenuto();
   } else if (!cfg) mettiCfg({ modo: 'locale' });
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
-  avviaAggiornamenti(); avviaApp(); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
+  avviaAggiornamenti(); avviaApp(); setTimeout(() => { if (!collegato() || stato.s === 'ok') avviaPiani(); else { const via = ascolta('sincronizzato', () => { via(); avviaPiani(); }); } }, 1500); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
   // nell'app Android: i viaggi trovati dal telefono e i passi, a ogni apertura e quando si torna sull'app
   if (!link) setTimeout(() => raddrizzaViaggi().then(async (n) => { if ((await rimettiVoli()) || n) avvisa('diario'); }).catch((e) => console.warn('capi', e)), 3500);
   aspettaApp().then(async (a) => {

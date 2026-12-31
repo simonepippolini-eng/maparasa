@@ -1,6 +1,6 @@
 // Il tuo anno in viaggio: un racconto a schermate, da guardare e condividere.
 import { LOC, dico, tx } from './lingua.js';
-import { scarica, dataLunga, plurale, movimentoRidotto, limita, elenco } from './base.js';
+import { scarica, dataLunga, plurale, movimentoRidotto, limita, elenco, leggiLS, scriviLS } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, foglioAperto, indietro, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { info, CONTINENTI } from './geo.js';
@@ -19,6 +19,7 @@ import { passi, salite, quanti } from './passi.js';
 import { quotidiani } from './conti.js';
 import { sceltaDi } from './montaggio.js';
 import { preparaDettagli } from './poster.js';
+import { orologio, finaleDi } from './durata.js';
 import * as musica from './musica.js';
 
 const W = 1080, H = 1920;
@@ -138,19 +139,24 @@ function apriMusica(anno, fatto) {
 }
 
 // ---------- Il video con la colonna sonora ----------
+// Quanto resta ogni schermata in un racconto più corto: secondi interi, così si cambia sempre a tempo con la musica. Il film degli spostamenti ne prende un po' di più, il riassunto alla fine resta leggibile
+export function accorcia(s, T) {
+  const tot = s.reduce((a, q) => a + q.d, 0); if (!T || T >= tot || s.length < 2 || T < s.length + 5) return s.map((q) => q.d); const fine = finaleDi(T), resta = T - fine, l = s.slice(0, -1), pesi = l.map((q) => q.d * (q.nome === 'film' ? 1.4 : 1)), somma = pesi.reduce((a, q) => a + q, 0), giusti = pesi.map((q) => (q / somma) * resta), d = giusti.map((q) => Math.max(1, Math.floor(q)));
+  for (let k = resta - d.reduce((a, q) => a + q, 0), i; k !== 0; k -= Math.sign(k)) { i = giusti.map((q, n) => [(q - d[n]) * Math.sign(k), n]).filter(([, n]) => k > 0 || d[n] > 1).sort((a, b) => b[0] - a[0])[0][1]; d[i] += Math.sign(k); } return [...d, fine];
+}
 function apriVideoAnno(anno, s, fatto) {
-  const T = s.reduce((a, q) => a + q.d, 0); let via = false;
-  apriFoglio({ nome: 'video-anno', titolo: tx`Il video del ${anno}`, vivo: false, alChiudere: () => { via = true; fatto(); }, corpo: (c, f) => {
-    const box = h('div.anteprima.verticale', { hidden: true }), barra = h('i', { style: 'width:0' }), st = h('p.piccolo-testo', { role: 'status', style: 'margin-top:8px' }, 'Preparo il video…'), az = h('div.righe-bottoni');
-    metti(c, [h('p.testo', tx`Tutto il racconto in ${T} secondi, in verticale e con la nostra colonna sonora: pronto per le storie.`), box, h('div.barretta', { style: 'margin-top:14px' }, barra), st, az, dati.canzoni[anno] ? h('p.piccolo-testo', { style: 'margin-top:14px' }, 'La tua musica di Spotify qui non c\'è: Spotify non permette di metterla in un video.') : null]);
+  const intero = s.reduce((a, q) => a + q.d, 0), scelte = [0, 60, 30].filter((q) => !q || q < intero); let giro = 0, chiuso = false, scelta = scelte.includes(leggiLS('gev.dura-racconto', 0)) ? leggiLS('gev.dura-racconto', 0) : 0;
+  apriFoglio({ nome: 'video-anno', titolo: tx`Il video del ${anno}`, vivo: false, alChiudere: () => { chiuso = true; giro++; fatto(); }, corpo: (c, f) => {
+    const mio = ++giro, durate = accorcia(s, scelta), T = durate.reduce((a, q) => a + q, 0), box = h('div.anteprima.verticale', { hidden: true }), barra = h('i', { style: 'width:0' }), st = h('p.piccolo-testo', { role: 'status', style: 'margin-top:8px' }, 'Preparo il video…'), az = h('div.righe-bottoni');
+    metti(c, [scelte.length > 1 ? h('div.etichette.durate', { role: 'group', 'aria-label': dico('Quanto dura') }, scelte.map((q) => h('button.etichetta', { type: 'button', 'aria-pressed': String(q === scelta), onclick: () => { if (q === scelta) return; scelta = q; scriviLS('gev.dura-racconto', q || null); f.ridisegna(); } }, q ? tx`${q} secondi` : tx`Intero, ${orologio(intero)}`))) : null, h('p.testo', tx`Tutto il racconto in ${T} secondi, in verticale e con la nostra colonna sonora: pronto per le storie.`), box, h('div.barretta', { style: 'margin-top:14px' }, barra), st, az, dati.canzoni[anno] ? h('p.piccolo-testo', { style: 'margin-top:14px' }, 'La tua musica di Spotify qui non c\'è: Spotify non permette di metterla in un video.') : null]);
     (async () => {
       try {
         const v = await import('./video.js'), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
-        const scena = { canvas: cv, disegna: (t) => { let i = 0; while (i < s.length - 1 && t >= s[i].d) { t -= s[i].d; i++; } x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; s[i].disegna(x, t); } };
-        const file = await v.codifica(scena, T, (p) => { if (!via) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, `il-mio-${anno}-in-viaggio`, () => via, { musica, qualita: 0.08 }); if (via) return;
+        const scena = { canvas: cv, disegna: (t) => { let i = 0; while (i < s.length - 1 && t >= durate[i]) { t -= durate[i]; i++; } x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; s[i].disegna(x, i === s.length - 1 ? t : (t * s[i].d) / durate[i]); } }, via = () => chiuso || mio !== giro;
+        const file = await v.codifica(scena, T, (p) => { if (!via()) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, `il-mio-${anno}-in-viaggio`, via, { musica, qualita: 0.08 }); if (via()) return;
         f.file = file; box.replaceChildren(h('video', { src: URL.createObjectURL(file), playsInline: true, controls: true })); box.hidden = false; st.textContent = tx`Pronto: ${T} secondi, ${(file.size / 1048576).toLocaleString(LOC, { maximumFractionDigits: 1 })} MB.`;
         metti(az, [bottone('.primario', 'condividi', 'Condividi il video', () => mandaFile(file, 'Video scaricato')), bottone('.secondario', 'scarica', 'Scarica', () => { scarica(file); avviso('Video scaricato'); })]);
-      } catch (e) { if (!via) st.textContent = dico('Il video non è riuscito: ') + (e.message || e); }
+      } catch (e) { if (!chiuso && mio === giro) st.textContent = dico('Il video non è riuscito: ') + (e.message || e); }
     })();
   } });
 }

@@ -1,7 +1,7 @@
 // Il volo in 3D sopra un'uscita: le montagne vere, la traccia che si disegna e la camera che la segue. Si gira col dito, si salva in video.
 import { LOC, dico, tx } from './lingua.js';
 import { limita, movimentoRidotto, leggiLS, scriviLS } from './base.js';
-import { h, metti, bottone, apriFoglio, indietro, avviso, foglioAperto } from './fogli.js';
+import { h, metti, bottone, apriFoglio, chiudiFoglio, indietro, avviso, foglioAperto } from './fogli.js';
 import { icona } from './icone.js';
 import { dati } from './dati.js';
 import { distanzaKm } from './geo.js';
@@ -13,6 +13,7 @@ import { Figura } from './figure.js';
 import { Mezzo } from './mezzi-figura.js';
 import { MISURE, CARRI } from './mezzi-forme.js';
 import { fondoDi, segui } from './strade.js';
+import { orologio, finaleDi, durataOk, apriDurata } from './durata.js';
 import * as musica from './musica.js';
 
 const W = 1080, H = 1920, HZ = 30, INIZIO = 3.6, liscio = (v) => { v = limita(v, 0, 1); return v * v * (3 - 2 * v); }, e3 = (v) => 1 - (1 - limita(v, 0, 1)) ** 3, uno = (v) => (v < 100 ? v.toLocaleString(LOC, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) : quanti(v));
@@ -45,7 +46,8 @@ function sceltiPer(D) { const ci = graficiDi(D), l = (leggiLS('gev.grafici-3d', 
 // Quanto dura ogni parte. catena: una scena di un viaggio, con l'inizio corto e senza finale, tranne l'ultima
 // entra ed esce: come la camera arriva dalla scena prima e come va in quella dopo (viaggio3d.js); in mezzo c'è un secondo in cui si vedono tutte e due
 export const INSIEME = 1;
-export function tempiDi(D) { const INI = D.entra ? 1.9 : D.catena ? 2.4 : INIZIO, FINE = D.esce ? 1.9 : musica.FINALE, corsa = D.corsa || limita(15 + Math.sqrt(D.km) * 3.6, 17, 40), durata = D.catena ? INI + corsa + FINE : 2 * Math.ceil((INI + corsa + FINE) / 2); return { INI, durata, stop: durata - FINE }; }
+const lesto = (D) => (D.svelta ? 0.5 : 0); // in un film corto anche i passaggi fra una scena e l'altra sono più svelti
+export function tempiDi(D) { const INI = D.entra ? 1.9 - lesto(D) : D.catena ? 2.4 : D.dura && D.dura < 60 ? 2.6 : INIZIO, FINE = D.esce ? 1.9 - lesto(D) : D.fine || (D.dura ? finaleDi(D.dura) : musica.FINALE), corsa = D.corsa || (D.dura ? D.dura - INI - FINE : limita(15 + Math.sqrt(D.km) * 3.6, 17, 40)), durata = D.catena ? INI + corsa + FINE : 2 * Math.ceil((INI + corsa + FINE) / 2); return { INI, durata, stop: durata - FINE }; }
 export function scena3d(D) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), ril = new Rilievo(W, H, D.motore), mano = { giro: 0, alza: 0, zoom: 1 }, { INI, durata, stop } = tempiDi(D), muto = !!D.esce, da0 = D.daKm || 0, vola = D.m === 'aereo', tipo = chiSiMuove(D.m), nudo = !!D.raccordo, VISTA = D.larga ? vistaPer((D.vistaKm || D.km) * 1000) : 0; let punti1 = D.punti; const deriva = [0, 0];
   const via0 = D.entra ? 0 : INI, T0 = D.entra ? INSIEME * 0.8 : INI, T1 = D.esce ? durata - INSIEME * 0.85 : stop; // quando si parte e quando si arriva
@@ -99,7 +101,7 @@ export function scena3d(D) {
   // chi si muove resta al centro fin quasi all'ultimo: il posto cambia più tardi della distanza (wp)
   const versoDi = (q, X, w, wp) => { if (w <= 0) return q; let dy = X[3] - q[3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); return q.map((v, k) => (k === 3 ? v + dy * w : k === 5 ? Math.exp(Math.log(v) * (1 - w) + Math.log(X[5]) * w) : v + (X[k] - v) * (k < 3 ? wp : w))); };
   function camera(t) {
-    const f = limita(t * HZ, 0, V.length / 7 - 1.001), a = Math.floor(f), u = f - a; let q = [0, 1, 2, 3, 4, 5, 6].map((k) => V[a * 7 + k] * (1 - u) + V[a * 7 + 7 + k] * u); if (D.entra) q = versoDi(q, passaggio(D.entra, t - INSIEME / 2, deriva[0]), 1 - liscio((t - INSIEME) / 1.5), 1 - liscio((t - INSIEME) / 0.7)); if (D.esce) q = versoDi(q, passaggio(D.esce, t - durata + INSIEME / 2, deriva[1]), liscio((t - (durata - INSIEME - 1.5)) / 1.5), liscio((t - (durata - INSIEME - 0.6)) / 0.6)); const p = q.slice(0, 3), d = q[5] * mano.zoom, y = q[3] + mano.giro; let i = limita(q[4] + mano.alza, 0.12, 1.45), c = dove(p, y, i, d);
+    const f = limita(t * HZ, 0, V.length / 7 - 1.001), a = Math.floor(f), u = f - a; let q = [0, 1, 2, 3, 4, 5, 6].map((k) => V[a * 7 + k] * (1 - u) + V[a * 7 + 7 + k] * u); if (D.entra) q = versoDi(q, passaggio(D.entra, t - INSIEME / 2, deriva[0]), 1 - liscio((t - INSIEME) / (1.5 - lesto(D))), 1 - liscio((t - INSIEME) / 0.7)); if (D.esce) q = versoDi(q, passaggio(D.esce, t - durata + INSIEME / 2, deriva[1]), liscio((t - (durata - INSIEME - 1.5 + lesto(D))) / (1.5 - lesto(D))), liscio((t - (durata - INSIEME - 0.6)) / 0.6)); const p = q.slice(0, 3), d = q[5] * mano.zoom, y = q[3] + mano.giro; let i = limita(q[4] + mano.alza, 0.12, 1.45), c = dove(p, y, i, d);
     if (mano.giro || mano.alza || mano.zoom !== 1) for (; i < 1.45 && c[2] < ril.terra(c[0], c[1]) + 40; i += 0.05) c = dove(p, y, i, d); return [c, [p[0], p[1], p[2] + d * (q[6] || 0) * (1 - 0.3 * Math.max(0, grafici.length - 1))]]; // con più grafici sotto, chi cammina sale un po'
   }
   // Chi si muove: dove sta, dove guarda, quanto è grande visto da qui, e cosa alza da terra
@@ -161,20 +163,22 @@ export function scena3d(D) {
 
 // ---------- Lo schermo ----------
 export async function apriSorvolo(D) {
+  if (D.dura == null) D = { ...D, dura: D.parti ? 0 : durataOk(leggiLS('gev.dura-tratta', 0)) };
   const son = musica.suonatore(); let chiuso = false, raf = 0, s = null, fermo = movimentoRidotto(), t = 0, prima = 0, finale = false; const visibile = () => { if (son) son.pausa(document.hidden || fermo); };
   const attesa = h('p.vuoto', { style: 'padding:45vh 20px 0;text-align:center;max-width:none', role: 'status' }, 'Preparo le montagne…');
   const f = apriFoglio({ nome: 'sorvolo', etichetta: 'Il percorso in 3D', tutto: true, libero: true, vivo: false, alChiudere: () => { chiuso = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', visibile); if (son) son.chiudi(); if (s) s.chiudi(); }, corpo: (c) => { c.style.padding = 0; metti(c, [h('div.storia', attesa, h('div.sopra', h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))))]); } });
   document.addEventListener('visibilitychange', visibile);
   try {
-    const conMusica = son ? son.prepara().catch(() => false) : null; await caratteriPronti(); if (chiuso) return; s = D.parti ? (await import('./viaggio3d.js')).catena(D.parti) : scena3d(D); await s.prepara((p) => { attesa.textContent = tx`Scarico il terreno e le foto dal satellite: ${Math.round(p * 100)}%`; }, () => chiuso); await Promise.race([conMusica, new Promise((ok) => { setTimeout(ok, 1200); })]); if (chiuso) return;
+    const conMusica = son ? son.prepara().catch(() => false) : null; await caratteriPronti(); if (chiuso) return; s = D.parti ? (await import('./viaggio3d.js')).catena(D.parti, D.dura) : scena3d(D); await s.prepara((p) => { attesa.textContent = tx`Scarico il terreno e le foto dal satellite: ${Math.round(p * 100)}%`; }, () => chiuso); await Promise.race([conMusica, new Promise((ok) => { setTimeout(ok, 1200); })]); if (chiuso) return;
   } catch (e) { console.warn('3d', e); if (!chiuso) { indietro(); avviso(/webgl|shader|programma/.test(e.message) ? 'Questo dispositivo non può mostrare il 3D' : 'Non riesco a scaricare il terreno: controlla la connessione e riprova', { ms: 6000 }); } return; }
   const cv = h('canvas', { width: W, height: H, 'aria-label': 'Il percorso in 3D: trascina per girare', role: 'img', style: 'touch-action:none' }), x = cv.getContext('2d'), tacca = h('i'); if (fermo) t = s.durata - 0.1;
-  const suona = () => { if (!son || !son.pronto || fermo) return; finale = t >= s.stop; son.parti(finale ? 0 : t); if (finale) son.finale(); };
+  const suona = () => { if (!son || !son.pronto || fermo) return; finale = t >= chiude(); son.parti(finale ? 0 : t); if (finale) son.finale(); }, chiude = () => s.durata - musica.FINALE;
   const bPlay = h('button.tondo', { type: 'button', onclick: () => ferma(!fermo) }), segna = () => { bPlay.replaceChildren(icona(fermo ? 'suona' : 'pausa')); bPlay.setAttribute('aria-label', dico(fermo ? 'Riprendi' : 'Pausa')); };
   function ferma(v) { if (!v && t >= s.durata - 0.05) t = 0; fermo = v; if (son) son.pausa(v); if (!v) { if (son && (!son.suona || t === 0)) suona(); } segna(); }
   const bMuto = son ? h('button.tondo', { type: 'button', onclick: () => { son.muto(!musica.muto()); segnaMuto(); } }) : null, segnaMuto = () => { if (!bMuto) return; const v = musica.muto(); bMuto.replaceChildren(icona(v ? 'muto' : 'suono')); bMuto.setAttribute('aria-label', dico(v ? 'Accendi la musica' : 'Spegni la musica')); }; segnaMuto(); segna();
+  const dura1 = (apri) => h('button.apri-quanto.dura', { type: 'button', 'aria-label': tx`Dura ${orologio(s.durata)}: cambia`, onclick: () => { if (!fermo) ferma(true); apri(f); } }, icona('cronologia', 18), h('span', orologio(s.durata)));
   f.corpoEl.replaceChildren(h('div.storia.film.sorvolo', cv, h('div.tacche', { 'aria-hidden': 'true' }, tacca), h('div.sopra', bMuto, bPlay, h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))),
-    D.scegli ? h('div.quanto-film', h('button.apri-quanto', { type: 'button', onclick: () => { if (!fermo) ferma(true); D.scegli.apri(f); } }, icona('filtro', 18), h('span', 'Scegli cosa mettere'), D.scegli.fuori ? h('em', tx`${D.scegli.fuori} fuori`) : null)) : null,
+    D.scegli ? h('div.quanto-film', D.scegli.solo ? null : h('button.apri-quanto', { type: 'button', onclick: () => { if (!fermo) ferma(true); D.scegli.apri(f); } }, icona('filtro', 18), h('span', 'Scegli cosa mettere'), D.scegli.fuori ? h('em', tx`${D.scegli.fuori} fuori`) : null), dura1(D.scegli.apri)) : h('div.quanto-film', dura1((f1) => apriDurata(D.dura || 0, (d) => { if (D.rifai) { D.rifai(f1, d); return; } scriviLS('gev.dura-tratta', d); chiudiFoglio(f1); apriSorvolo({ ...D, dura: d }); }))),
     h('div.scelte-3d', { role: 'group', 'aria-label': dico('Che grafici vuoi vedere') }), h('div.fondo', bottone('.secondario', 'cronologia', 'Da capo', () => { t = 0; fermo = false; Object.assign(s.mano, { giro: 0, alza: 0, zoom: 1 }); if (son) son.pausa(false); suona(); segna(); }), bottone('.primario', 'video', 'Fai il video', () => { ferma(true); Object.assign(s.mano, { giro: 0, alza: 0, zoom: 1 }); s.ril.qualita(0); conti = lento = 0; import('./film.js').then((m) => m.apriVideo(s, null, { titolo: 'Il video del percorso', nota: 'Vicino a casa la traccia si ferma prima: si vede il paese, non la via.', nome: 'maparasa-3d' })); })),
     h('a.fonte-mappa', { href: './privacy.html', target: '_blank', rel: 'noopener' }, 'Foto e rilievo: le fonti sono nel finale')));
   // Che grafici si vedono: un tocco li accende e li spegne, al massimo tre; il quarto manda via il primo
@@ -189,7 +193,7 @@ export async function apriSorvolo(D) {
     const aspetta = !!s.manca && s.manca(t); if (!fermo && !aspetta) t += Math.min(dt, 0.3); if (s.D && s.D !== ora3) segnaGrafici(); // dopo una pausa del telefono si riprende da qui, senza salti
     if (!fermo && !aspetta && dt < 0.4 && ++conti > 5) { lento += dt; if (conti === 40) { if (lento / 35 > 0.036 && s.ril.livello < 3) s.ril.qualita(s.ril.livello + 1); conti = lento = 0; } } // un telefono che arranca toglie un po' alla volta quello che si nota meno; il video resta pieno
     if (!fermo && !dita.size && performance.now() - tieni > 1600 && (s.mano.giro || s.mano.alza || s.mano.zoom !== 1)) { const k = Math.exp(-dt * 1.1); s.mano.giro *= k; s.mano.alza *= k; s.mano.zoom = 1 + (s.mano.zoom - 1) * k; if (Math.abs(s.mano.giro) + Math.abs(s.mano.alza) + Math.abs(s.mano.zoom - 1) < 0.004) Object.assign(s.mano, { giro: 0, alza: 0, zoom: 1 }); } // mentre va, la camera torna da sola al suo posto
-    if (!fermo && !finale && son && son.suona && t >= s.stop) { finale = true; son.finale(); } if (t >= s.durata - 0.05 && !fermo) { t = s.durata - 0.05; fermo = true; segna(); }
+    if (!fermo && !finale && son && son.suona && t >= chiude()) { finale = true; son.finale(); } if (t >= s.durata - 0.05 && !fermo) { t = s.durata - 0.05; fermo = true; segna(); }
     const stato = [t, s.mano.giro, s.mano.alza, s.mano.zoom, s.ril.canvas.width, s.grafici, aspetta ? ora : 0].join(); if (stato === prima1) return; prima1 = stato; // fermo e senza dita: non si ridisegna, e la batteria ringrazia
     s.su(x, t); tacca.style.setProperty('--v', (t / s.durata) * 100 + '%');
   };
