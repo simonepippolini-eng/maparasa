@@ -2240,6 +2240,7 @@ export const EN = {
   'Rotta, quota e velocità di quel volo, minuto per minuto': 'That flight’s route, altitude and speed, minute by minute',
   'fuori': 'outside',
   'Viaggi: apri un viaggio, «In 3D»': 'Trips: open a trip, “In 3D”',
+  'Eccoti in Maparasa: c\'è tutto. Restano i permessi e i widget.': 'You\'re in Maparasa and everything is here. Permissions and widgets are left.',
   'Cosa mettere nel 3D': 'What goes in the 3D',
   'Fai questo 3D': 'Make this 3D',
   'Sceglie l\'app': 'The app picks',
