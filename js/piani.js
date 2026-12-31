@@ -9,7 +9,7 @@ import { icona } from './icone.js';
 import { dati, cambia, haDati, cfg } from './dati.js';
 import { tx } from './lingua.js';
 import { configurato } from './drive.js';
-import { iscrizione, registrati, conta } from './iscrizione.js';
+import { iscrizione, inAttesa, registrati, conta } from './iscrizione.js';
 
 const LS = 'gev.piani', ALFA = /^alfa (\d{4}-\d\d-\d\d)$/, BASE = { alfa: true, scaglioni: [], avvisi: [] };
 // Le parti dell'app che un piano può comprendere, con il nome che vede la persona
@@ -32,6 +32,7 @@ export function guardaOspite(bottoneGoogle) { entra = bottoneGoogle; mettiGuardi
 // La riga nel profilo
 export const rigaChiave = () => { const g = chiaveAlfa(), i = iscrizione(), scatola = (t, d) => h('div.chiave-alfa', icona('stella', 22), h('span', h('b', t), h('small', d)));
   if (i) return i.piano === 'founder' ? scatola('Chiave founder', 'Tutto aperto, sempre.') : i.piano === 'pro' ? scatola('Piano Pro', 'Tutto aperto.') : i.piano === 'base' ? scatola('Piano Base', 'I tuoi viaggi e i tuoi dati si vedono sempre.') : i.fino >= oggi() ? scatola('Chiave alfa', tx`Tutto aperto e gratis fino al ${dataLunga(i.fino)}. Prima che scada ti dico cosa succede.`) : scatola('Chiave alfa scaduta', tx`Valeva fino al ${dataLunga(i.fino)}. I tuoi viaggi e i tuoi dati si vedono sempre.`);
+  if (inAttesa()) return scatola('La tua chiave', 'La sto leggendo…');
   return g ? h('div.chiave-alfa', icona('stella', 22), h('span', h('b', 'Chiave alfa'), h('small', tx`Tutto aperto e gratis, dal ${dataLunga(g)}. Se un giorno qualcosa cambia, te lo dico qui prima.`))) : null; };
 // Una parte che adesso sta in un piano
 export function chiusa(f) { apriFoglio({ nome: 'piano', titolo: FUNZIONI[f] || 'Maparasa', vivo: false, corpo: (c, q) => metti(c, [h('p.testo', 'Questa parte adesso è in un piano a pagamento. I tuoi viaggi e i tuoi dati restano tuoi, e si vedono sempre.'), h('div.righe-bottoni', bottone('.primario', null, 'Ho capito', () => chiudiFoglio(q)))]) }); return null; }

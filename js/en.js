@@ -2331,6 +2331,8 @@ export const EN = {
   'Alfa fino al {0}': 'Alpha until {0}',
   '{0}. Usata il {1}, versione {2}': '{0}. Used on {1}, version {2}',
   'Iscritto dal {0}.': 'Member since {0}.',
+  'La tua chiave': 'Your key',
+  'La sto leggendo…': 'Reading it…',
   'Installa l\'app': 'Install the app',
   'L\'app Android': 'The Android app',
   'È questa stessa mappa, e in più segna i viaggi da sola, conta i passi e mette il mappamondo sulla Home.': 'It\'s this same map, plus it records trips by itself, counts your steps and puts the globe on your Home screen.',

@@ -11,6 +11,8 @@ const LS = 'gev.iscrizione', DETTA = 'gev.iscrizione-detta';
 let io = leggiLS(LS, null), incorso = null;
 const mia = () => String((cfg && cfg.email) || '').toLowerCase(), versione = () => (versioneMia() || {}).v || '';
 export const iscrizione = () => (io && collegato() && io.email === mia() ? io : null);
+// Entrato, ma il registro non ha ancora risposto
+export const inAttesa = () => !!incorso && !iscrizione();
 export const founder = () => (iscrizione() || {}).piano === 'founder';
 export async function chiama(metodo, via, corpo) {
   const r = await fetch(REGISTRO + via, { method: metodo, cache: 'no-store', headers: { Authorization: 'Bearer ' + await permessoOra(), ...(corpo ? { 'Content-Type': 'application/json' } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined });
