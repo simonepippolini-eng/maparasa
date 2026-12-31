@@ -18,6 +18,7 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
 - **Dura quanto vuoi.** Film dal satellite, viaggi in 3D, l'anno intero in 3D e il video del racconto: da venti secondi a tre minuti. Più è corto, più si corre sulle strade lunghe.
+- **Cloudflare.** `wrangler.jsonc` e `.assetsignore` dicono cosa si pubblica; `servizio/indirizzo.js` dà la pagina principale senza rinvii.
 - **Chiave alfa.** Adesso è tutto aperto e gratis: chi entra riceve la chiave, che resta nei suoi dati e nel suo Drive (`js/piani.js`, `app/piani.json`).
 - **Aggiornamenti importanti.** Quando serve l'app si ferma e si aggiorna da sola (`obbligo` in `novita.json`, `minima` in `app/versione.json`).
 - **Si aggiorna.** A ogni apertura cerca una versione nuova e la propone con l'elenco delle novità. Dal profilo si può cercare a mano. La cornice si aggiorna da sola.
