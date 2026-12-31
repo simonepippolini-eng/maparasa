@@ -9,7 +9,7 @@ export async function tempoAllora(lon, lat, g) {
   const j = await r.json(), H = j.hourly; if (!H || !H.temperature_2m || H.temperature_2m[12] == null) return null; const v = (k, i) => (H[k] && H[k][i] != null ? H[k][i] : 0);
   return { z: j.elevation || 0, al: (m) => {
     const o = limita(m / 60, 0, 22.99), i = Math.floor(o), u = o - i, q = (k) => v(k, i) + (v(k, i + 1) - v(k, i)) * u, w = q('wind_speed_10m') / 3.6, da = (v('wind_direction_10m', Math.round(o)) * Math.PI) / 180;
-    return { t: q('temperature_2m'), um: q('relative_humidity_2m') / 100, mm: q('rain'), cm: q('snowfall'), manto: q('snow_depth'), nuv: q('cloud_cover') / 100, vento: [-Math.sin(da) * w, -Math.cos(da) * w], c: v('weather_code', Math.round(o)) };
+    return { z: j.elevation || 0, t: q('temperature_2m'), um: q('relative_humidity_2m') / 100, mm: q('rain'), cm: q('snowfall'), manto: q('snow_depth'), nuv: q('cloud_cover') / 100, vento: [-Math.sin(da) * w, -Math.cos(da) * w], c: v('weather_code', Math.round(o)) };
   } };
 }
 // Quello che si scrive: due parole
