@@ -1,15 +1,23 @@
 [
   {
+    "v": "3.4",
+    "data": "2026-12-31",
+    "it": [
+      "App Android 24: la Terra «Dal vivo» di notte torna com'era, buia e con le luci delle città."
+    ],
+    "en": [
+      "Android app 24: the “Live” Earth at night is back as it was, dark with city lights."
+    ]
+  },
+  {
     "v": "3.3",
     "data": "2026-12-31",
     "it": [
       "App Android 23: il widget grande adesso è 4×3, così entra anche nei telefoni con quattro colonne. Poi si allarga.",
-      "La Terra «Dal vivo» di notte è meno buia: si riconoscono mari e continenti.",
       "Se il widget non va, in «Componi il widget» c'è un rapporto da copiare e mandarci."
     ],
     "en": [
       "Android app 23: the large widget is now 4×3, so it also fits phones with four columns. You can then stretch it.",
-      "The “Live” Earth is less dark at night: seas and continents are visible.",
       "If the widget misbehaves, “Compose the widget” has a report you can copy and send us."
     ]
   },
