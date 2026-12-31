@@ -1,8 +1,8 @@
-# Gratta & Viaggia
+# Maparasa
 
 La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 
-**Sito:** https://simonepippolini-eng.github.io/gratta-e-viaggia/
+**Sito:** https://simonepippolini-eng.github.io/maparasa/
 
 ## Cosa fa
 
@@ -56,7 +56,7 @@ Senza ID l'app funziona lo stesso, ma salva solo sul dispositivo.
 
 ### Drive che si aggiorna da solo
 
-Il permesso di Google dura un'ora e si rinnova da solo: nell'app Android lo dà il telefono, nel browser Google risponde in un riquadro nascosto (`accesso.html`). Per il browser serve, nel client web, l'**URI di reindirizzamento** `https://simonepippolini-eng.github.io/gratta-e-viaggia/accesso.html`; senza, si mette `RITORNO_GOOGLE = ''` in `js/config.js` e ogni tanto basta un tocco.
+Il permesso di Google dura un'ora e si rinnova da solo: nell'app Android lo dà il telefono, nel browser Google risponde in un riquadro nascosto (`accesso.html`). Per il browser serve, nel client web, l'**URI di reindirizzamento** `https://simonepippolini-eng.github.io/maparasa/accesso.html`; senza, si mette `RITORNO_GOOGLE = ''` in `js/config.js` e ogni tanto basta un tocco.
 
 In alternativa c'è il piccolo servizio nella cartella `servizio/`, da mettere su Cloud Run (stesso progetto; Google chiede un account di fatturazione, l'uso resta nella fascia gratuita):
 

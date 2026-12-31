@@ -12,7 +12,7 @@ export const versioneMia = () => (mia && mia[0]) || null;
 
 const leggi = async (r) => { const l = r && r.ok ? await r.json() : null; return Array.isArray(l) && l.length ? l : null; };
 async function novitaScaricate() {
-  const n = (await caches.keys()).filter((k) => /^gev-v\d+$/.test(k)).sort((a, b) => b.slice(5) - a.slice(5))[0];
+  const n = (await caches.keys()).filter((k) => /^maparasa-v\d+$/.test(k)).sort((a, b) => b.slice(10) - a.slice(10))[0];
   return n ? leggi(await (await caches.open(n)).match('novita.json')) : null;
 }
 async function trovata() {
