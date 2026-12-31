@@ -15,10 +15,13 @@ async function chiE(r) {
   const e = String(((await d.json()).user || {}).emailAddress || '').trim().toLowerCase(); if (!e.includes('@')) throw new No(401, 'accesso'); return e;
 }
 const founder = (env, e) => !!env.FOUNDER && e === String(env.FOUNDER).trim().toLowerCase();
-const corpo = async (r) => { const t = await r.text(); if (t.length > 2000) throw new No(413, 'troppo'); try { return JSON.parse(t || '{}') || {}; } catch (e) { throw new No(400, 'corpo'); } };
+const corpo = async (r) => { const t = await r.text(); if (t.length > 60000) throw new No(413, 'troppo'); try { return JSON.parse(t || '{}') || {}; } catch (e) { throw new No(400, 'corpo'); } };
 const versione = (v) => /^\d{1,3}(\.\d{1,3}){0,2}$/.test(v || '') ? v : '';
 // Quello che vede la persona. La chiave scaduta non cancella niente: dice solo che non vale più
-const riga = (q) => ({ email: q.email, piano: q.piano, dal: q.alfa_dal, fino: q.alfa_fino, valida: q.piano === 'founder' || q.piano === 'pro' || (q.piano === 'alfa' && q.alfa_fino >= oggi()) });
+// aperta: finché c'è la prova, tutte le chiavi alfa valgono anche oltre la data. prova: riceve le novità prima degli altri
+const riga = (q, aperta, prova) => ({ email: q.email, piano: q.piano, dal: q.alfa_dal, fino: q.alfa_fino, aperta, gruppo: q.piano === 'founder' ? 'founder' : prova ? 'prova' : 'tutti', valida: q.piano === 'founder' || q.piano === 'pro' || (q.piano === 'alfa' && (aperta || q.alfa_fino >= oggi())) });
+const alfaAperta = async (env) => ((await env.DB.prepare("SELECT valore FROM impostazioni WHERE chiave = 'alfa_aperta'").first()) || {}).valore === '1';
+const segna = (env, cosa, quanti) => env.DB.prepare('INSERT INTO diario (quando, cosa, quanti) VALUES (?, ?, ?)').bind(new Date().toISOString(), cosa, quanti).run();
 
 async function fai(r, env, u) {
   const via = r.method + ' ' + u.pathname.slice(5), g = oggi();
@@ -28,15 +31,23 @@ async function fai(r, env, u) {
     const b = await corpo(r);
     await env.DB.prepare('INSERT INTO iscritti (email, piano, alfa_dal, alfa_fino, creato, ultimo, versione) VALUES (?1, ?2, ?3, ?4, ?3, ?3, ?5) ON CONFLICT (email) DO UPDATE SET ultimo = ?3, versione = ?5').bind(e, io ? 'founder' : 'alfa', g, traMesi(g, MESI_ALFA), versione(b.versione)).run();
     await env.DB.prepare('DELETE FROM iscritti WHERE ultimo < ?').bind(traMesi(g, -MESI_FERMO)).run(); // lo promette la privacy
-    const q = await env.DB.prepare('SELECT * FROM iscritti WHERE email = ?').bind(e).first(); return riga({ ...q, piano: io ? 'founder' : q.piano === 'founder' ? 'base' : q.piano }); // founder lo dice solo il segreto
+    const q = await env.DB.prepare('SELECT * FROM iscritti WHERE email = ?').bind(e).first(); return riga({ ...q, piano: io ? 'founder' : q.piano === 'founder' ? 'base' : q.piano }, await alfaAperta(env), !!(await env.DB.prepare('SELECT email FROM prove WHERE email = ?').bind(e).first())); // founder lo dice solo il segreto
   }
-  if (via === 'DELETE io') { await env.DB.prepare('DELETE FROM iscritti WHERE email = ?').bind(e).run(); return { ok: true }; }
-  if (!io) throw new No(403, 'solo founder');
-  if (via === 'GET elenco') { const [a, b] = await env.DB.batch([env.DB.prepare('SELECT email, piano, alfa_dal, alfa_fino, creato, ultimo, versione FROM iscritti ORDER BY creato DESC, email LIMIT 5000'), env.DB.prepare('SELECT giorno, versione, tipo, quante FROM aperture ORDER BY giorno DESC LIMIT 1000')]); return { iscritti: a.results, aperture: b.results }; }
+  if (via === 'DELETE io') { await env.DB.prepare('DELETE FROM iscritti WHERE email = ?').bind(e).run(); await env.DB.prepare('DELETE FROM prove WHERE email = ?').bind(e).run(); return { ok: true }; }
+  if (!io) throw new No(403, 'solo founder'); const o = r.headers.get('Origin'); if (r.method !== 'GET' && !CASE.includes(o)) throw new No(403, 'origine');
+  if (via === 'GET elenco') { const [a, b, p, d] = await env.DB.batch([env.DB.prepare('SELECT email, piano, alfa_dal, alfa_fino, creato, ultimo, versione FROM iscritti ORDER BY creato DESC, email LIMIT 5000'), env.DB.prepare('SELECT giorno, versione, tipo, quante FROM aperture ORDER BY giorno DESC LIMIT 1000'), env.DB.prepare('SELECT email FROM prove'), env.DB.prepare('SELECT quando, cosa, quanti FROM diario ORDER BY quando DESC LIMIT 20')]); return { iscritti: a.results, aperture: b.results, prove: p.results.map((q) => q.email), diario: d.results, aperta: await alfaAperta(env) }; }
+  // Un iscritto, tanti scelti a mano, oppure tutti quelli di un piano. Il founder non si tocca mai, e nessuno lo diventa da qui
   if (via === 'POST cambia') {
-    const b = await corpo(r), c = String(b.email || '').trim().toLowerCase(); if (!PIANI.includes(b.piano) || b.piano === 'founder' || !dataOk(b.fino)) throw new No(400, 'dati');
-    const x = await env.DB.prepare('UPDATE iscritti SET piano = ?, alfa_fino = ? WHERE email = ?').bind(b.piano, b.fino, c).run(); if (!x.meta.changes) throw new No(404, 'nessuno'); return { ok: true };
+    const b = await corpo(r), l = [...new Set((Array.isArray(b.email) ? b.email : [b.email]).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean))], conPiano = b.piano !== undefined, conProva = typeof b.prova === 'boolean';
+    if ((!conPiano && !conProva) || !l.length || l.length > 500 || (conPiano && (!PIANI.includes(b.piano) || b.piano === 'founder')) || (b.fino !== undefined && !dataOk(b.fino)) || (b.piano === 'alfa' && !dataOk(b.fino))) throw new No(400, 'dati');
+    let n = 0; for (let k = 0; k < l.length; k += 50) {
+      const p = l.slice(k, k + 50), q = p.map(() => '?').join(','), ci = "email IN (" + q + ") AND piano <> 'founder'";
+      if (conPiano) n += (await env.DB.prepare('UPDATE iscritti SET piano = ?, alfa_fino = COALESCE(?, alfa_fino) WHERE ' + ci).bind(b.piano, b.fino || null, ...p).run()).meta.changes;
+      if (conProva) { const x = await env.DB.prepare(b.prova ? 'INSERT OR IGNORE INTO prove (email) SELECT email FROM iscritti WHERE ' + ci : 'DELETE FROM prove WHERE email IN (' + q + ')').bind(...p).run(); if (!conPiano) n += x.meta.changes; }
+    }
+    if (conPiano && !n) throw new No(404, 'nessuno'); await segna(env, [conPiano ? 'piano ' + b.piano : '', conProva ? 'novità ' + (b.prova ? 'sì' : 'no') : ''].filter(Boolean).join(', '), n); return { ok: true, quanti: n };
   }
+  if (via === 'POST aperta') { const b = await corpo(r); if (typeof b.si !== 'boolean') throw new No(400, 'dati'); await env.DB.prepare("INSERT INTO impostazioni (chiave, valore) VALUES ('alfa_aperta', ?) ON CONFLICT (chiave) DO UPDATE SET valore = excluded.valore").bind(b.si ? '1' : '0').run(); await segna(env, 'alfa per tutti ' + (b.si ? 'accesa' : 'spenta'), 0); return { ok: true }; }
   throw new No(404, 'niente');
 }
 export async function registro(r, env, u) {

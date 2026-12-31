@@ -19,7 +19,7 @@ let P = pulisci(leggiLS(LS, BASE));
 // Da quando ha la chiave alfa; vuoto se non ce l'ha. Due dispositivi possono averla scritta in giorni diversi: vale il primo
 export const chiaveAlfa = () => dati.fatti.map((q) => (ALFA.exec(q) || [])[1]).filter(Boolean).sort()[0] || '';
 // Se il registro ha risposto almeno una volta vale quello, con la sua scadenza; altrimenti la chiave scritta nei dati
-const alfaValida = (g) => { const i = iscrizione(); return i ? i.piano === 'alfa' && i.fino >= g : !!chiaveAlfa(); }, pieno = () => ['founder', 'pro'].includes((iscrizione() || {}).piano);
+const alfaValida = (g) => { const i = iscrizione(); return i ? i.piano === 'alfa' && (i.aperta || i.fino >= g) : !!chiaveAlfa(); }, pieno = () => ['founder', 'pro'].includes((iscrizione() || {}).piano);
 export const puo = (f, g = oggi()) => pieno() || !P.scaglioni.some((s) => s.dal <= g && s.funzioni.includes(f) && !(s.alfa !== false && alfaValida(g)));
 export function daiChiave() { if (P.alfa && !chiaveAlfa() && cfg && haDati()) cambia({ t: 'fatto', cosa: `alfa ${oggi()}` }); }
 // Senza account Google c'è solo la mappa da grattare. Chi aveva già viaggi o posti sul dispositivo non perde niente: resta tutto aperto finché non entra
@@ -31,7 +31,7 @@ export function invito() { apriFoglio({ nome: 'invito', titolo: 'Entra per avere
 export function guardaOspite(bottoneGoogle) { entra = bottoneGoogle; mettiGuardia((n) => { if (LIBERE.has(n) || !ospite()) return true; setTimeout(invito); return false; }); }
 // La riga nel profilo
 export const rigaChiave = () => { const g = chiaveAlfa(), i = iscrizione(), scatola = (t, d) => h('div.chiave-alfa', icona('stella', 22), h('span', h('b', t), h('small', d)));
-  if (i) return i.piano === 'founder' ? scatola('Chiave founder', 'Tutto aperto, sempre.') : i.piano === 'pro' ? scatola('Piano Pro', 'Tutto aperto.') : i.piano === 'base' ? scatola('Piano Base', 'I tuoi viaggi e i tuoi dati si vedono sempre.') : i.fino >= oggi() ? scatola('Chiave alfa', tx`Tutto aperto e gratis fino al ${dataLunga(i.fino)}. Prima che scada ti dico cosa succede.`) : scatola('Chiave alfa scaduta', tx`Valeva fino al ${dataLunga(i.fino)}. I tuoi viaggi e i tuoi dati si vedono sempre.`);
+  if (i) return i.piano === 'founder' ? scatola('Chiave founder', 'Tutto aperto, sempre.') : i.piano === 'pro' ? scatola('Piano Pro', 'Tutto aperto.') : i.piano === 'base' ? scatola('Piano Base', 'I tuoi viaggi e i tuoi dati si vedono sempre.') : i.aperta ? scatola('Chiave alfa', 'Tutto aperto e gratis finché dura la prova. Prima che finisca te lo dico.') : i.fino >= oggi() ? scatola('Chiave alfa', tx`Tutto aperto e gratis fino al ${dataLunga(i.fino)}. Prima che scada ti dico cosa succede.`) : scatola('Chiave alfa scaduta', tx`Valeva fino al ${dataLunga(i.fino)}. I tuoi viaggi e i tuoi dati si vedono sempre.`);
   if (inAttesa()) return scatola('La tua chiave', 'La sto leggendo…');
   return g ? h('div.chiave-alfa', icona('stella', 22), h('span', h('b', 'Chiave alfa'), h('small', tx`Tutto aperto e gratis, dal ${dataLunga(g)}. Se un giorno qualcosa cambia, te lo dico qui prima.`))) : null; };
 // Una parte che adesso sta in un piano
