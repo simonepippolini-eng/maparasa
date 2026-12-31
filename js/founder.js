@@ -4,13 +4,13 @@ import { oggi, dataLunga, isoDi, plurale } from './base.js';
 import { tx } from './lingua.js';
 import { chiama } from './iscrizione.js';
 
-const PIANI = { alfa: 'Alfa', base: 'Base', pro: 'Pro' };
+const PIANI = { alfa: 'Alfa', base: 'Base', plus: 'Plus', pro: 'Pro' };
 const traMesi = (g, n) => { const [a, m, d] = g.split('-').map(Number), u = new Date(a, m - 1 + n + 1, 0).getDate(); return isoDi(new Date(a, m - 1 + n, Math.min(d, u), 12)); };
 const giorniFa = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return isoDi(d); };
 const scaduta = (q) => q.piano === 'alfa' && q.alfa_fino < oggi();
 const comeSta = (q) => (q.piano === 'founder' ? 'Founder' : q.piano === 'alfa' ? (scaduta(q) ? tx`Alfa, scaduta il ${dataLunga(q.alfa_fino)}` : tx`Alfa fino al ${dataLunga(q.alfa_fino)}`) : PIANI[q.piano]);
-const FILTRI = { tutti: ['Tutti', () => true], alfa: ['Alfa', (q) => q.piano === 'alfa'], base: ['Base', (q) => q.piano === 'base'], pro: ['Pro', (q) => q.piano === 'pro'], prova: ['Chi prova le novità', (q, t) => t.prove.includes(q.email)] };
-const AZIONI = [['Dai la chiave alfa', () => ({ piano: 'alfa', fino: traMesi(oggi(), 2) })], ['Spegni la chiave: diventa Base', () => ({ piano: 'base' })], ['Dai il piano Pro', () => ({ piano: 'pro' })], ['Prova le novità prima degli altri', () => ({ prova: true })], ['Non prova più le novità', () => ({ prova: false })]];
+const FILTRI = { tutti: ['Tutti', () => true], alfa: ['Alfa', (q) => q.piano === 'alfa'], base: ['Base', (q) => q.piano === 'base'], plus: ['Plus', (q) => q.piano === 'plus'], pro: ['Pro', (q) => q.piano === 'pro'], prova: ['Chi prova le novità', (q, t) => t.prove.includes(q.email)] };
+const AZIONI = [['Dai la chiave alfa', () => ({ piano: 'alfa', fino: traMesi(oggi(), 2) })], ['Spegni la chiave: diventa Base', () => ({ piano: 'base' })], ['Dai il piano Plus', () => ({ piano: 'plus' })], ['Dai il piano Pro', () => ({ piano: 'pro' })], ['Prova le novità prima degli altri', () => ({ prova: true })], ['Non prova più le novità', () => ({ prova: false })]];
 export function apriFounder() {
   let tutto = null, no = false, cerca = '', filtro = 'tutti'; const scelti = new Set();
   const manda = async (via, dati) => { try { const x = await chiama('POST', via, dati); avviso(x.quanti === undefined ? 'Salvato' : tx`${x.quanti} cambiati`); scelti.clear(); } catch (e) { avviso('Non salvato: riprova'); } leggi(); };

@@ -2,7 +2,7 @@
 // Chi è lo dice Google: la pagina manda il permesso che ha già per Drive, qui si controlla che sia stato dato a Maparasa e si chiede a Google di chi è. All'email scritta dalla pagina non si crede mai.
 //   env.DB       base dati D1 (servizio/registro.sql)
 //   env.FOUNDER  email del founder: un segreto di Cloudflare, mai nel codice
-const PROGETTO = '405477349920-', CASE = ['https://app.maparasa.com', 'https://simonepippolini-eng.github.io'], MESI_ALFA = 2, MESI_FERMO = 24, PIANI = ['alfa', 'base', 'pro', 'founder'];
+const PROGETTO = '405477349920-', CASE = ['https://app.maparasa.com', 'https://simonepippolini-eng.github.io'], MESI_ALFA = 2, MESI_FERMO = 24, PIANI = ['alfa', 'base', 'plus', 'pro', 'founder'];
 const oggi = () => new Date().toISOString().slice(0, 10), dataOk = (g) => /^\d{4}-\d\d-\d\d$/.test(g || '') && !isNaN(Date.parse(g));
 export const traMesi = (g, n) => { const [a, m, d] = g.split('-').map(Number), u = new Date(Date.UTC(a, m - 1 + n + 1, 0)).getUTCDate(); return new Date(Date.UTC(a, m - 1 + n, Math.min(d, u))).toISOString().slice(0, 10); };
 class No extends Error { constructor(stato, m) { super(m); this.stato = stato; } }
@@ -19,7 +19,7 @@ const corpo = async (r) => { const t = await r.text(); if (t.length > 60000) thr
 const versione = (v) => /^\d{1,3}(\.\d{1,3}){0,2}$/.test(v || '') ? v : '';
 // Quello che vede la persona. La chiave scaduta non cancella niente: dice solo che non vale più
 // aperta: finché c'è la prova, tutte le chiavi alfa valgono anche oltre la data. prova: riceve le novità prima degli altri
-const riga = (q, aperta, prova) => ({ email: q.email, piano: q.piano, dal: q.alfa_dal, fino: q.alfa_fino, aperta, gruppo: q.piano === 'founder' ? 'founder' : prova ? 'prova' : 'tutti', valida: q.piano === 'founder' || q.piano === 'pro' || (q.piano === 'alfa' && (aperta || q.alfa_fino >= oggi())) });
+const riga = (q, aperta, prova) => ({ email: q.email, piano: q.piano, dal: q.alfa_dal, fino: q.alfa_fino, aperta, gruppo: q.piano === 'founder' ? 'founder' : prova ? 'prova' : 'tutti', valida: ['founder', 'pro', 'plus'].includes(q.piano) || (q.piano === 'alfa' && (aperta || q.alfa_fino >= oggi())) });
 const alfaAperta = async (env) => ((await env.DB.prepare("SELECT valore FROM impostazioni WHERE chiave = 'alfa_aperta'").first()) || {}).valore === '1';
 const segna = (env, cosa, quanti) => env.DB.prepare('INSERT INTO diario (quando, cosa, quanti) VALUES (?, ?, ?)').bind(new Date().toISOString(), cosa, quanti).run();
 
