@@ -60,7 +60,11 @@ let quandoCambia = () => {};
 export const alCambioFogli = (fn) => { quandoCambia = fn; };
 
 // opz: { nome, titolo, sotto, corpo(el, foglio), tutto (a schermo intero), alChiudere, senzaVelo, libero (niente testata) }
+// Chi decide se una sezione si apre (piani.js): se dice di no, al suo posto apre l'invito
+let guardia = null;
+export const mettiGuardia = (g) => { guardia = g; };
 export function apriFoglio(opz) {
+  if (guardia && !guardia(opz.nome)) return { ...opz, chiuso: true, ridisegna() {} };
   const f = { ...opz, chiuso: false };
   const testata = opz.libero ? null : h('header.foglio-testa',
     h('button.tondo.chiaro.foglio-indietro', { type: 'button', 'aria-label': 'Indietro', onclick: () => unPasso() }, icona('indietro')),

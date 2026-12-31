@@ -35,7 +35,7 @@ import { daRicaricare, apriCronologia, novitaDalFile, apriNovitaDalFile, rileggi
 import { mandaArchivio } from './archivio.js';
 import { avviaFeste, pillolaFeste } from './feste.js';
 import { cambioCasa } from './casa.js';
-import { avviaPiani, daiChiave } from './piani.js';
+import { avviaPiani, daiChiave, ospite, guardaOspite } from './piani.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -84,12 +84,12 @@ function pillole() {
 }
 // La prima schermata: si entra subito con Google, oppure si prova sapendo che non si salva niente
 function benvenuto() {
-  const dopo = () => casaPrima(), casaPrima = () => { if ('geolocation' in navigator && !dati.zona && (!haDati() || app())) setTimeout(() => apriPosizione({ primo: true }), 350); }; // chi ha già i suoi viaggi va dritto alla mappa
+  const dopo = () => { if (!ospite()) casaPrima(); }, casaPrima = () => { if ('geolocation' in navigator && !dati.zona && (!haDati() || app())) setTimeout(() => apriPosizione({ primo: true }), 350); }; // chi ha già i suoi viaggi va dritto alla mappa
   apriFoglio({ nome: 'benvenuto', titolo: 'Il tuo mondo, da grattare', vivo: false, alChiudere: () => { if (!cfg) mettiCfg({ modo: 'locale' }); }, corpo: (c, f) => metti(c, [
     h('p.testo', 'Il mondo è coperto d\'oro. Gratta i paesi che hai visitato, segna i posti e con chi c\'eri: ogni ritorno rende il metallo più prezioso.'),
     configurato() ? h('section.scelta', bottoneGoogle(() => { chiudiFoglio(f); dopo(); }), h('p.piccolo-testo', 'I viaggi si salvano nel tuo Google Drive e li ritrovi su ogni telefono e computer. L\'app vede solo i file che crea lei.', ' ', h('a', { href: 'privacy.html' }, 'Privacy'))) : null,
-    h('section.scelta', h('button' + (configurato() ? '.secondario' : '.primario'), { type: 'button', style: 'width:100%', onclick: () => { mettiCfg({ modo: 'locale' }); chiudiFoglio(f); dopo(); } }, configurato() ? 'Provala senza account' : 'Inizia'),
-      h('p.piccolo-testo.avvertenza', icona('avviso', 18), h('span', configurato() ? 'Senza account non salvo niente fuori da qui: se cancelli l\'app o i dati del browser, perdi tutto. Puoi entrare con Google anche dopo.' : 'I viaggi restano solo su questo dispositivo: se cancelli i dati del browser, li perdi.'))),
+    h('section.scelta', h('button' + (configurato() ? '.secondario' : '.primario'), { type: 'button', style: 'width:100%', onclick: () => { mettiCfg({ modo: 'locale' }); chiudiFoglio(f); dopo(); } }, configurato() ? 'Gratta senza account' : 'Inizia'),
+      h('p.piccolo-testo.avvertenza', icona('avviso', 18), h('span', configurato() ? 'Senza account puoi solo grattare i paesi, e restano su questo dispositivo. Viaggi, date, posti e film arrivano entrando con Google, anche dopo.' : 'I viaggi restano solo su questo dispositivo: se cancelli i dati del browser, li perdi.'))),
     h('div', { style: 'text-align:center;margin-top:10px' }, h('button.testuale', { type: 'button', lang: LINGUA === 'en' ? 'it' : 'en', onclick: () => cambiaLingua(LINGUA === 'en' ? 'it' : 'en') }, LINGUA === 'en' ? 'Italiano' : 'English')),
   ]) });
 }
@@ -135,7 +135,7 @@ async function avvia() {
   apriDati(); { const u = leggiLS('gev.da-unire', null); if (u) { cambia({ t: 'unisci', dati: u }); scriviLS('gev.da-unire', null); } } // quello che aveva al vecchio indirizzo, se qui aveva già cominciato
   comandi(); mostraConto();
   avviaVista({
-    paese: async (k) => { if (!visto(k)) { apriGrattata({ k }, { dopo: dopoPaese }); return; } if (!await entraPaese(k)) apriPaese(k); },
+    paese: async (k) => { if (!visto(k)) { apriGrattata({ k }, { dopo: ospite() ? null : dopoPaese }); return; } if (!await entraPaese(k)) apriPaese(k); },
     regione: apriRegione, posto: (p) => (dati.mete.includes(p) || dati.mete.some((q) => q.id === p.id) ? apriMeta(p.id) : schedaPosto(p.id)), scheda: apriPaese, confronto: toccoConfronto, leggenda: (q) => leggenda((m) => m.apriLeggenda(q)),
   });
   pillole(); perStile();
@@ -166,7 +166,7 @@ async function avvia() {
     if (await aspettaApp()) { await guardaPermessi(); if (!proponiPermessi(() => setTimeout(benvenuto, 300), true)) benvenuto(); } else benvenuto();
   } else if (!cfg) mettiCfg({ modo: 'locale' });
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
-  avviaAggiornamenti(); avviaApp(); setTimeout(() => { if (!collegato() || stato.s === 'ok') avviaPiani(); else { const via = ascolta('sincronizzato', () => { via(); avviaPiani(); }); } }, 1500); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
+  guardaOspite(bottoneGoogle); avviaAggiornamenti(); avviaApp(); setTimeout(() => { if (!collegato() || stato.s === 'ok') avviaPiani(); else { const via = ascolta('sincronizzato', () => { via(); avviaPiani(); }); } }, 1500); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
   // nell'app Android: i viaggi trovati dal telefono e i passi, a ogni apertura e quando si torna sull'app
   if (!link) setTimeout(() => raddrizzaViaggi().then(async (n) => { if ((await rimettiVoli()) || n) avvisa('diario'); }).catch((e) => console.warn('capi', e)), 3500);
   aspettaApp().then(async (a) => {

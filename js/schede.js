@@ -1,4 +1,5 @@
 // Schede di paesi, regioni e posti; ricerca; legenda.
+import { ospite } from './piani.js';
 import { LINGUA, dico, tx } from './lingua.js';
 import { semplifica, oggi, dataLunga, dataBreve, periodo, plurale, bandieraDa, uid } from './base.js';
 import { cercaFunzioni, apriGuida } from './funzioni.js';
@@ -20,7 +21,7 @@ function contatore(n, a, casa, meno, piu) {
 const date = (x, ultima, casa, op) => h('div.due', h('label.campo', h('span', 'Prima visita'), h('input', { type: 'date', max: oggi(), value: x.data, onchange: (e) => op({ data: e.target.value }) })), casa ? null : h('label.campo', h('span', 'Ultima visita'), h('input', { type: 'date', max: oggi(), value: ultima, onchange: (e) => op({ ultima: e.target.value }) })));
 
 export function apriPaese(k) {
-  if (!visto(k)) { apriGrattata({ k }, { dopo: dopoPaese }); return; }
+  if (!visto(k)) { apriGrattata({ k }, { dopo: ospite() ? null : dopoPaese }); return; }
   caricaRegioni(k).then(() => { if (f && !f.chiuso) f.ridisegna(); });
   const m = info(k);
   const f = apriFoglio({ nome: 'paese', titolo: `${m.f} ${m.n}`, sotto: CONTINENTI[m.c], corpo: (c, fg) => {

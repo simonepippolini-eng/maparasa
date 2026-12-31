@@ -4,10 +4,11 @@
 //   avvisi:    [{ id, dal, al, it: { t, d }, en: { t, d }, link }]         si mostrano una volta sola, in quei giorni
 import { LINGUA } from './lingua.js';
 import { leggiLS, scriviLS, oggi, dataOk, dataLunga, avvisa } from './base.js';
-import { h, metti, bottone, apriFoglio, chiudiFoglio, foglioAperto } from './fogli.js';
+import { h, metti, bottone, apriFoglio, chiudiFoglio, foglioAperto, mettiGuardia } from './fogli.js';
 import { icona } from './icone.js';
 import { dati, cambia, haDati, cfg } from './dati.js';
 import { tx } from './lingua.js';
+import { configurato } from './drive.js';
 
 const LS = 'gev.piani', ALFA = /^alfa (\d{4}-\d\d-\d\d)$/, BASE = { alfa: true, scaglioni: [], avvisi: [] };
 // Le parti dell'app che un piano può comprendere, con il nome che vede la persona
@@ -18,6 +19,13 @@ let P = pulisci(leggiLS(LS, BASE));
 export const chiaveAlfa = () => dati.fatti.map((q) => (ALFA.exec(q) || [])[1]).filter(Boolean).sort()[0] || '';
 export const puo = (f, g = oggi()) => !P.scaglioni.some((s) => s.dal <= g && s.funzioni.includes(f) && !(s.alfa !== false && chiaveAlfa()));
 export function daiChiave() { if (P.alfa && !chiaveAlfa() && cfg && haDati()) cambia({ t: 'fatto', cosa: `alfa ${oggi()}` }); }
+// Senza account Google c'è solo la mappa da grattare. Chi aveva già viaggi o posti sul dispositivo non perde niente: resta tutto aperto finché non entra
+const LIBERE = new Set(['benvenuto', 'invito', 'grattata', 'cerca', 'conferma', 'app', 'novita', 'aggiorna', 'informazioni', 'guida', 'marchio', 'altro', 'preferenze', 'vedute', 'leggenda', 'legenda', 'avviso-piano', 'riordino']);
+const quanti = (x) => (Array.isArray(x) ? x : Object.keys(x || {})).length;
+export const ospite = () => configurato() && (!cfg || cfg.modo === 'locale') && !quanti(dati.viaggi) && !quanti(dati.posti);
+let entra = null;
+export function invito() { apriFoglio({ nome: 'invito', titolo: 'Entra per avere tutto', vivo: false, corpo: (c, f) => metti(c, [h('p.testo', 'Senza account puoi grattare i paesi, e basta: restano solo qui. Con Google hai viaggi, date, posti, film, attività e widget, salvati nel tuo Drive.'), entra ? entra(() => chiudiFoglio(f)) : null]) }); }
+export function guardaOspite(bottoneGoogle) { entra = bottoneGoogle; mettiGuardia((n) => { if (LIBERE.has(n) || !ospite()) return true; setTimeout(invito); return false; }); }
 // La riga nel profilo
 export const rigaChiave = () => { const g = chiaveAlfa(); return g ? h('div.chiave-alfa', icona('stella', 22), h('span', h('b', 'Chiave alfa'), h('small', tx`Tutto aperto e gratis, dal ${dataLunga(g)}. Se un giorno qualcosa cambia, te lo dico qui prima.`))) : null; };
 // Una parte che adesso sta in un piano

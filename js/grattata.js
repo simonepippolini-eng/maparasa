@@ -1,4 +1,5 @@
 // La grattata a tutto schermo: lamina, trucioli, suono, vibrazione. Poi «quando» e «in quale viaggio».
+import { ospite } from './piani.js';
 import { dico, tx } from './lingua.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso } from './fogli.js';
 import { icona } from './icone.js';
@@ -106,6 +107,7 @@ export function apriGrattata(chi, opz = {}) {
   });
   var oss; // eslint-disable-line no-var
   function mostraModulo(azioni, fg) {
+    if (ospite()) { const annulla = cambiaAnnullabile({ t: 'insieme', ops: [{ t: 'gratta', k, data: '' }], che: 'gratta', k }); setTimeout(() => { chiudiFoglio(fg); avviso(tx`${nome} è sulla tua mappa`, { azione: 'Annulla', fai: annulla }); }, 900); return; } // senza account: gratti, e basta
     const a = r ? aspetto(volteR(r), opz.data || oggi()) : aspetto(volteDi(k), opz.data || oggi());
     const data = h('input', { type: 'date', value: opz.data === undefined ? oggi() : opz.data, max: oggi(), 'aria-label': 'Quando ci sei stato' });
     const sv = sceltaViaggio({ scelto: opz.viaggio || '', suggerito: `${m.n}`, data: () => data.value });
