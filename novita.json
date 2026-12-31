@@ -1,5 +1,15 @@
 [
   {
+    "v": "3.8",
+    "data": "2026-12-31",
+    "it": [
+      "App Android 28: su alcuni telefoni il widget non si aggiungeva, restava fermo o faceva chiudere l'app. Adesso si adatta da solo a quanto peso il telefono permette."
+    ],
+    "en": [
+      "Android app 28: on some phones the widget couldn't be added, stayed still or closed the app. It now adapts by itself to how much the phone allows."
+    ]
+  },
+  {
     "v": "3.6",
     "data": "2026-12-31",
     "it": [
