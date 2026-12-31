@@ -260,7 +260,7 @@ export async function entra() {
 export async function esci() {
   const t = valido();
   if (t && window.google && google.accounts) { try { google.accounts.oauth2.revoke(t); } catch (e) { /* resta da myaccount.google.com */ } }
-  clearTimeout(timer); recenti = []; permesso = null; ids = {}; [LT, LD, 'gev.rinnovo', 'gev.giro', 'gev.giro-no'].forEach((k) => scriviLS(k, null));
+  clearTimeout(timer); recenti = []; permesso = null; ids = {}; [LT, LD, 'gev.iscrizione', 'gev.rinnovo', 'gev.giro', 'gev.giro-no'].forEach((k) => scriviLS(k, null));
   metti('locale', 'Solo su questo dispositivo');
 }
 

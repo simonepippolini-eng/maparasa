@@ -19,7 +19,7 @@ import { avviaDrive, daSalvare, stato, sincronizzaConTocco, collegato, configura
 import { mandaFoto } from './foto.js';
 import { leggiHash } from './link.js';
 import { avviaAggiornamenti, versionePronta, apriNovita } from './aggiornamenti.js';
-import { avviaApp } from './app-android.js';
+import { avviaApp, daInstallare, apriApp } from './app-android.js';
 import { tieniAccesa } from './preciso.js';
 import { raddrizzaViaggi, rimettiVoli } from './colma.js';
 import { app, aspettaApp, aggiornaDiario, daConfermare, apriConferma } from './diario.js';
@@ -67,6 +67,7 @@ let nascosto = leggiLS('gev.ricordo-visto', '');
 function pillole() {
   const s = statistiche(), l = [], pr = prossimoViaggio(), corso = viaggioInCorso(), ieri = unAnnoFa();
   const manca = occhi(); if (manca.length) l.push(h('button.pillola.rossa', { type: 'button', onclick: () => (manca.length > 1 ? apriPermessi() : rimedia(manca[0])) }, icona('avviso', 18), manca.length > 1 ? tx`Mancano ${manca.length} permessi` : manca[0].breve));
+  if (daInstallare()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriApp }, icona('scarica', 18), 'Installa l\'app'));
   const festa = pillolaFeste(); if (festa) l.push(festa);
   if (versionePronta()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriNovita }, icona('aggiorna', 18), 'Aggiornamento pronto'));
   if (daRispondere()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriCorso }, icona('viaggi', 18), tx`Sei in viaggio? ${situazione().qui}`)); else if (statoCorso() === 'fine') l.push(h('button.pillola.calda', { type: 'button', onclick: apriCorso }, icona('fatto', 18), 'Bentornato: com\'è andata'));
@@ -89,7 +90,8 @@ function benvenuto() {
   const dopo = () => { if (!ospite()) setTimeout(() => { if (!app() || !proponiPermessi(casaPrima, true)) casaPrima(); }, 300); }, casaPrima = () => { if ('geolocation' in navigator && !dati.zona && (!haDati() || app())) setTimeout(() => apriPosizione({ primo: true }), 350); }; // chi ha già i suoi viaggi va dritto alla mappa
   apriFoglio({ nome: 'benvenuto', titolo: 'Il tuo mondo, da grattare', vivo: false, alChiudere: () => { if (!cfg) mettiCfg({ modo: 'locale' }); }, corpo: (c, f) => metti(c, [
     h('p.testo', 'Il mondo è coperto d\'oro. Gratta i paesi che hai visitato, segna i posti e con chi c\'eri: ogni ritorno rende il metallo più prezioso.'),
-    configurato() ? h('section.scelta', bottoneGoogle(() => { chiudiFoglio(f); dopo(); }), h('p.piccolo-testo', 'I viaggi si salvano nel tuo Google Drive e li ritrovi su ogni telefono e computer. L\'app vede solo i file che crea lei.', ' ', h('a', { href: 'privacy.html' }, 'Privacy'))) : null,
+    daInstallare() ? h('section.scelta', bottone('.primario', 'scarica', 'Installa l\'app', apriApp, { style: 'width:100%' }), h('p.piccolo-testo', 'Sei su Android: conviene entrare direttamente dall\'app.')) : null,
+    configurato() ? h('section.scelta', bottoneGoogle(() => { chiudiFoglio(f); dopo(); }), h('p.piccolo-testo', 'I viaggi si salvano nel tuo Google Drive e li ritrovi su ogni telefono e computer. L\'app vede solo i file che crea lei.')) : null,
     h('section.scelta', h('button' + (configurato() ? '.secondario' : '.primario'), { type: 'button', style: 'width:100%', onclick: () => { mettiCfg({ modo: 'locale' }); chiudiFoglio(f); dopo(); } }, configurato() ? 'Gratta senza account' : 'Inizia'),
       h('p.piccolo-testo.avvertenza', icona('avviso', 18), h('span', configurato() ? 'Senza account puoi solo grattare i paesi, e restano su questo dispositivo. Viaggi, date, posti e film arrivano entrando con Google, anche dopo.' : 'I viaggi restano solo su questo dispositivo: se cancelli i dati del browser, li perdi.'))),
     h('div', { style: 'text-align:center;margin-top:10px' }, h('button.testuale', { type: 'button', lang: LINGUA === 'en' ? 'it' : 'en', onclick: () => cambiaLingua(LINGUA === 'en' ? 'it' : 'en') }, LINGUA === 'en' ? 'Italiano' : 'English')),
@@ -146,6 +148,7 @@ async function avvia() {
   if (document.fonts) document.fonts.load('600 11px Onest').then(() => { scordaLarghezze(); mondoS.vers = -1; mappa.rinfresca(); }).catch(() => {});
   let primo = true;
   ascolta('dati', () => { rinfrescaVista(); pillole(); occhio(); mostraConto(); const f = foglioAperto(); if (f && f.vivo !== false) f.ridisegna(); controllaTraguardi(primo); primo = false; });
+  ascolta('piani', () => { if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('veduta', perStile); ascolta('feste', pillole); avviaFeste();
   ascolta('da-salvare', daSalvare);
   ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });

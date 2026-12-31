@@ -1,5 +1,15 @@
 [
   {
+    "v": "3.2.1",
+    "data": "2026-12-31",
+    "it": [
+      "Su Android l'app si installa dalla mappa: in alto c'è «Installa l'app», e nel profilo «Scarica l'app Android»."
+    ],
+    "en": [
+      "On Android you can install the app from the map: “Install the app” is at the top, and “Download the Android app” is in your profile."
+    ]
+  },
+  {
     "v": "3.2",
     "data": "2026-12-31",
     "obbligo": true,
