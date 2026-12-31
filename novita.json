@@ -1,5 +1,15 @@
 [
   {
+    "v": "3.5",
+    "data": "2026-12-31",
+    "it": [
+      "App Android 25: su alcuni telefoni il mappamondo del widget usciva quadrato. Adesso il widget chiede alla schermata Home di non toccargli i bordi."
+    ],
+    "en": [
+      "Android app 25: on some phones the widget's globe came out square. The widget now asks the Home screen to leave its edges alone."
+    ]
+  },
+  {
     "v": "3.4",
     "data": "2026-12-31",
     "it": [
