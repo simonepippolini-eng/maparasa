@@ -1,5 +1,5 @@
 /* Maparasa: funziona anche senza rete. Google e la ricerca dei posti non passano mai dalla cache. */
-const CACHE = 'maparasa-v4';
+const CACHE = 'maparasa-v5';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'marchio.svg', 'icon-192.png',
   ...['avvio', 'app', 'iscrizione', 'founder', 'base', 'geo', 'motore', 'dettagli', 'scene', 'metalli', 'dati', 'nomi', 'fogli', 'icone', 'vista', 'schede', 'viaggi', 'grattata', 'ricordi', 'altro', 'drive', 'config', 'foto', 'link', 'riepilogo', 'musica', 'mosse', 'spostamenti', 'cronologia', 'cornice', 'poster', 'tela', 'video', 'da-github', 'vedute', 'stili', 'satellite', 'globo', 'antica', 'leggende', 'retro', 'lingua', 'en', 'en-leggende', 'aggiornamenti', 'app-android', 'diario', 'giri', 'passi', 'posizione', 'attivita', 'tratte', 'meteo', 'accesso', 'luoghi', 'tipi', 'leggi', 'percorsi', 'quote', 'mappina', 'domande', 'nomi-luoghi', 'corso', 'archivio', 'preciso', 'altezza', 'terra3d', 'mezzi3d', 'film', 'feste', 'altimetria', 'colma', 'zona', 'ritmo', 'giorno', 'componi', 'orologio', 'salute', 'collega', 'fonti', 'corpo', 'confini', 'tratta', 'voli', 'rotte', 'corse', 'rilievo', 'sorvolo', 'abbina', 'trekking', 'raccolte', 'foto-aeree', 'tempo-allora', 'atmosfera', 'figure', 'strade', 'auto3d', 'auto-luce', 'cinema', 'viaggio3d', 'terreno-conti', 'mezzi-forme', 'mezzi-luce', 'mezzi-figura', 'corpo3d', 'vettori', 'marcia', 'conti', 'montaggio', 'funzioni', 'feste-elenco', 'durata', 'piani', 'casa', 'trasloco'].map((n) => `js/${n}.js`),
   'novita.json', 'accesso.html', 'trasloco.html', 'dati/mondo.json', 'dati/paesi.json', 'dati/dettagli.json', 'dati/aeroporti.json', 'dati/comuni.json', 'dati/stazioni.json', 'dati/icao.json', 'dati/metro.json', 'caratteri/onest.woff2', 'caratteri/onest-ext.woff2', 'caratteri/unbounded.woff2', 'caratteri/bandiere.woff2'];
@@ -16,7 +16,7 @@ self.addEventListener('message', (e) => { if (e.data === 'aggiorna') self.skipWa
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('maparasa-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== self.location.origin || u.pathname.includes('/app/')) return; // l'app Android si prende sempre dalla rete
+  if (e.request.method !== 'GET' || u.origin !== self.location.origin || /\/(app|api)\//.test(u.pathname)) return; // l'app Android e il registro si prendono sempre dalla rete
   const chiave = e.request.mode === 'navigate' && !/(privacy|accesso|trasloco)\.html$/.test(u.pathname) ? 'index.html' : e.request;
   e.respondWith(caches.open(CACHE).then((c) => c.match(chiave, { ignoreSearch: true }).then((r) => r || riprova(e.request, 2).then((n) => { if (n.ok && n.status === 200) c.put(e.request, n.clone()).catch(() => {}); return n; }))));
 });
