@@ -1673,7 +1673,7 @@ export const EN = {
   'corretta da te': 'corrected by you',
   'tocca un pezzo per i dettagli': 'tap a part for details',
   'I {0} km a piedi li so dai passi: la strada non è stata registrata.': 'I know the {0} km on foot from your steps: the route wasn\'t recorded.',
-  'Sulla mappa vedi {0} dei {1} km a piedi: i punti erano radi, uno ogni 5-15 minuti, e gli angoli si perdono. Con la posizione «Precisa» accesa si vede ogni strada.': 'The map shows {0} of the {1} km on foot: points were sparse, one every 5-15 minutes, and corners get lost. With “Precise” location on, you see every street.',
+  'Sulla mappa vedi {0} dei {1} km a piedi: i punti erano radi, uno ogni 5-15 minuti. Fra l\'uno e l\'altro seguo la strada più probabile, ma i giri in più si perdono. Con la posizione «Precisa» accesa si vede ogni strada.': 'The map shows {0} of the {1} km on foot: points were sparse, one every 5-15 minutes. Between them I follow the most likely street, but detours get lost. With “Precise” location on, you see every street.',
   '{0}:{1} al km': '{0}:{1} per km',
   '{0}, max {1}': '{0}, max {1}',
   'punta {0}': 'top {0}',
