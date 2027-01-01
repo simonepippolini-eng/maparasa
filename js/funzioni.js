@@ -33,6 +33,7 @@ export const FUNZIONI = {
   Ricordi: [
     ['ricordi', 'Il racconto dell\'anno', 'Ricordi, Anno per anno', 'wrapped riepilogo storia condividere instagram recap story', () => anno().then((a) => da('riepilogo', (m) => m.apriRiepilogo(a))())],
     ['video', 'Il film dell\'anno', 'Ricordi, Anno per anno', 'video reel spostamenti satellite movie', () => anno().then((a) => da('film', (m) => m.apriFilm({ anno: a }))())],
+    ['vetta', 'La giornata in 3D', 'Attività, un giorno: «La giornata in 3D»', 'volo animazione auto strada giorno video day flyover', da('attivita', (m) => m.apriAttivita({ periodo: 'giorno' }))],
     ['vetta', 'L\'anno in 3D', 'Ricordi, Anno per anno', 'video montagne volo rilievo durata year 3d', () => anno().then((a) => da('viaggio3d', (m) => m.apriAnno3D(a))())],
     ['cronologia', 'Quanto dura il film', 'Ricordi, sotto il film', 'durata secondi corto lungo veloce reel storia length duration short', () => anno().then((a) => da('montaggio', (m) => m.apriMontaggio({ anno: a }, () => import('./film.js').then((q) => q.apriFilm({ anno: a })), true))())],
     ['filtro', 'Scegli cosa mettere nel film', 'Ricordi, sotto il film', 'togliere escludere selezionare spostamenti choose exclude select movie', () => anno().then((a) => da('montaggio', (m) => m.apriMontaggio({ anno: a }, () => import('./film.js').then((q) => q.apriFilm({ anno: a })), true))())],

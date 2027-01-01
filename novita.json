@@ -1,5 +1,19 @@
 [
   {
+    "v": "3.12",
+    "data": "2027-01-01",
+    "it": [
+      "Anche la giornata intera si rivive in 3D: tutti gli spostamenti uno dietro l'altro, ognuno col suo mezzo. Il pulsante è nella giornata, in Attività e nei viaggi.",
+      "App Android 30: se cammini attorno a dove sei, in giardino o al lavoro, l'app ti segue coi passi e col GPS spento. Appena ti allontani davvero si sveglia e riprende la strada.",
+      "Quei giri contano come passi e chilometri, non come spostamenti, in qualunque posto. In coda in auto non risulti più a piedi."
+    ],
+    "en": [
+      "A whole day can now be relived in 3D too: every journey one after the other, each with its own vehicle. You'll find the button in the day, in Activities and in your trips.",
+      "Android app 30: if you walk around where you already are, in the garden or at work, the app follows you by counting steps with the GPS off. As soon as you really leave, it wakes up and picks up the road.",
+      "Those walks count as steps and kilometres, not as journeys, wherever you are. Sitting in traffic no longer shows up as walking."
+    ]
+  },
+  {
     "v": "3.11",
     "data": "2027-01-01",
     "it": [

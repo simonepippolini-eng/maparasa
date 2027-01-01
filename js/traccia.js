@@ -8,7 +8,7 @@ export function leggiTraccia(l) { const o = []; for (let i = 0; i + 5 < l.length
 
 // Ogni volta che ci si è mossi è un pezzo a sé: da quando si parte a quando ci si ferma
 export function corse(P) {
-  const o = []; let c = []; const chiudi = () => { if (c.length > 3) o.push(c); c = []; };
+  const o = []; let c = []; const chiudi = () => { if (c.length > 2) o.push(c); c = []; };
   P.forEach((q) => { const u = c[c.length - 1]; if (q.s === DA || (u && q.t - u.t > 7 * MIN)) chiudi(); c.push(q); if (q.s === FINE) chiudi(); }); chiudi(); return o;
 }
 // ---------- La pulizia ----------
@@ -39,7 +39,8 @@ export function fasi(P) {
   const giro = (se, come) => { l.forEach((q, i) => { if (se(q, l[i - 1], l[i + 1])) q.m = come; }); unisci(); };
   giro((q) => q.m === 'mezzo' && (dura(q) < 20 || L[q.b] - L[q.a] < 110), 'piedi'); giro((q, a, b) => q.m === 'fermo' && a && b && a.m === b.m && dura(q) < (a.m === 'mezzo' ? 420 : 300), 'mezzo?');
   l.forEach((q, i) => { if (q.m === 'mezzo?') q.m = l[i - 1].m; }); unisci(); const passiIn = (q) => N[q.b] - N[q.a];
-  giro((q, a, b) => q.m !== 'mezzo' && a && b && a.m === 'mezzo' && b.m === 'mezzo' && (coiPassi ? passiIn(q) < 45 : dura(q) < 100), 'mezzo'); giro((q) => q.m === 'fermo' && dura(q) < 40, 'piedi'); return l;
+  giro((q, a, b) => q.m !== 'mezzo' && a && b && a.m === 'mezzo' && b.m === 'mezzo' && (coiPassi ? passiIn(q) < 45 : dura(q) < 100), 'mezzo'); const spunti = (q) => { for (let i = q.a; i <= q.b; i++) if (P[i].v > 3.5) return true; return false; }; giro((q, a, b) => q.m === 'piedi' && (coiPassi || spunti(q)) && ((a && a.m === 'mezzo') || (b && b.m === 'mezzo')) && L[q.b] - L[q.a] > 60 && passiIn(q) < (L[q.b] - L[q.a]) * 0.3, 'mezzo'); // in coda si va piano, ma senza passi non si cammina
+  giro((q) => q.m === 'fermo' && dura(q) < 40, 'piedi'); return l;
 }
 const giri = (P) => { const m = [...P.map((q) => q.pr)].sort((a, b) => a - b); return m[m.length >> 1] || 10; };
 /** Una camminata è vera se porta da qualche parte: cucina, salotto e cucina no, duecento metri fino ai cassonetti sì. */
@@ -49,19 +50,24 @@ export function veraCamminata(P, passi) {
 // Dai punti fitti alle tratte: { m: 'piedi' | 'mezzo', P }, e da quando a quando la traccia racconta qualcosa
 export function daTraccia(T) {
   const o = [], coperto = []; corse(T).forEach((C0) => {
-    const fitta = C0.filter((q) => q.pr <= 60); let C = fitta.length >= C0.length * 0.5 ? fitta : C0; if (C.length < 4) return; C = liscia(C).filter((q) => !q.via); if (C.length < 4) return; coperto.push([C0[0].t, C0[C0.length - 1].t]); const coiPassi = C.some((q) => q.n != null);
+    const fitta = C0.filter((q) => q.pr <= 60); let C = fitta.length >= C0.length * 0.5 ? fitta : C0; if (C.length < 3) return; C = liscia(C).filter((q) => !q.via); if (C.length < 3) return; coperto.push([C0[0].t, C0[C0.length - 1].t]); const coiPassi = C.some((q) => q.n != null);
     fasi(C).forEach((f) => { const P = C.slice(f.a, f.b + 1); if (f.m === 'fermo' || P.length < 3) return; const m = lungo(P); if (f.m === 'piedi') { if (veraCamminata(P, coiPassi ? P.slice(1).reduce((s, q) => s + (q.n || 0), 0) : null)) o.push({ m: 'piedi', P }); } else if (m >= 220) o.push({ m: 'mezzo', P }); });
   }); return { tratte: o, coperto };
 }
 const insieme = (a, b, l) => l.reduce((s, [x, y]) => s + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
 // vicino: { visite, tratte } dal diario rado. Dove c'è la traccia vale lei; treni, metro, navi e aerei restano quelli riconosciuti prima, ma con la strada vera.
 // mezzi: (punti con l'ora) → [{ a, b, m }], chi sa distinguere un treno da un'auto
-// Al lavoro, in fiera, in ospedale si cammina tutto il giorno senza andare da nessuna parte. Quei passi contano, ma non sono spostamenti: niente strada sulla mappa, niente pezzi nella giornata, niente nei viaggi.
-// Vale dove si resta a lungo (tre ore quel giorno) o dove si torna spesso (quattro giorni nelle ultime settimane), finché non ci si allontana di quattrocento metri. A casa no: lì un'uscita corta è un'uscita.
-const LI = 0.4, ORA = 36e5;
-export function sulPosto(P, visite, casa = null) {
-  const a = P[0], off = -new Date(a.t).getTimezoneOffset() * 6e4, g = (t) => Math.floor((t + off) / 864e5), qui = visite.filter((v) => distanzaKm(v.p, a.p) < LI); if (!qui.length) return false; const v = qui.reduce((m, z) => (z.b - z.a > m.b - m.a ? z : m)); if (casa && distanzaKm(casa, v.p) < 0.35) return false;
-  const oggi = g(a.t), da = oggi * 864e5 - off, ore = qui.reduce((s, z) => s + Math.max(0, Math.min(z.b, da + 864e5) - Math.max(z.a, da)), 0) / ORA, giorni = new Set(qui.filter((z) => z.b - z.a >= ORA).flatMap((z) => [g(z.a), g(z.b)])).size; return (ore >= 3 || giorni >= 4) && P.every((q) => distanzaKm(v.p, q.p) < LI);
+// Al lavoro, in fiera, nel giardino di un amico si cammina tanto senza andare da nessuna parte. Quei passi contano, ma non sono spostamenti: niente strada sulla mappa, niente pezzi nella giornata, niente nei viaggi.
+// Dove si sta a lungo (tre ore quel giorno) o si torna spesso (quattro giorni nelle ultime settimane) vale finché non ci si allontana di quattrocento metri.
+// In qualunque altro posto, se ci si è stati almeno venti minuti, vale per chi gira lì attorno entro trecento metri e torna dov'era. Chi va da un posto a un altro si è spostato, anche di poco.
+// Vicino a casa un'uscita corta è un'uscita: lì conta solo il cortile, o il girare in tondo.
+const LI = 0.4, ATTORNO = 0.3, CORTILE = 0.08, ORA = 36e5;
+export function sulPosto(P, visite, casa = null, m = 'piedi') {
+  const a = P[0], off = -new Date(a.t).getTimezoneOffset() * 6e4, g = (t) => Math.floor((t + off) / 864e5), qui = visite.filter((v) => distanzaKm(v.p, a.p) < LI); if (!qui.length) return false; const v = qui.reduce((m1, z) => (z.b - z.a > m1.b - m1.a ? z : m1)), daCasa = !!casa && distanzaKm(casa, v.p) < 0.35;
+  const oggi = g(a.t), da = oggi * 864e5 - off, ore = (l) => l.reduce((s, z) => s + Math.max(0, Math.min(z.b, da + 864e5) - Math.max(z.a, da)), 0) / ORA, giorni = new Set(qui.filter((z) => z.b - z.a >= ORA).flatMap((z) => [g(z.a), g(z.b)])).size;
+  if (!daCasa && (ore(qui) >= 3 || giorni >= 4) && P.every((q) => distanzaKm(v.p, q.p) < LI)) return true;
+  if (m !== 'piedi' || ore(qui.filter((z) => distanzaKm(z.p, a.p) < 0.15)) < 1 / 3) return false; const largo = P.reduce((x, q) => Math.max(x, distanzaKm(a.p, q.p)), 0), gira = lungo(P) / 1e3 > largo * 4, torna = distanzaKm(a.p, P[P.length - 1].p) < Math.max(0.04, largo * 0.35);
+  return daCasa ? largo < CORTILE || (gira && largo < ATTORNO) : largo < ATTORNO && (gira || torna);
 }
 export function conTraccia(vicino, T, { mezzi = null, andamento = null, alleggerisci = (x) => x, casa = null } = {}) {
   if (!T.length) return vicino; const { tratte, coperto } = daTraccia(T); if (!coperto.length) return vicino; const off = (t) => -new Date(t).getTimezoneOffset(), tenute = [], occupato = [], posto = [];
@@ -70,7 +76,7 @@ export function conTraccia(vicino, T, { mezzi = null, andamento = null, allegger
     occupato.push([q.a, q.b]); if (q.m !== 'aereo' && quanto > 0.6) { const P = T.filter((z) => z.t >= q.a && z.t <= q.b && z.pr <= 60); if (P.length > 20) { const L = liscia(P).filter((z) => !z.via).map((z) => z.p); tenute.push({ ...q, via: alleggerisci(L, q.m), fitta: 1 }); return; } } tenute.push(q);
   });
   tratte.forEach(({ m, P }) => {
-    const a = P[0].t, b = P[P.length - 1].t; if (insieme(a, b, occupato) > (b - a) * 0.5) return; if (sulPosto(P, vicino.visite, casa)) { if (m === 'piedi') posto.push({ a, b, km: lungo(P) / 1e3, n: P.reduce((s, q) => s + (q.n || 0), 0), off: off(a) }); return; } const metti = (m1, Q) => { if (Q.length < 2) return; const pt = alleggerisci(Q.map((q) => q.p), m1); tenute.push({ m: m1, a: Q[0].t, b: Q[Q.length - 1].t, da: pt[0], al: pt[pt.length - 1], via: pt.slice(1, -1), km: lungo(Q) / 1e3, off: off(Q[0].t), fitta: 1, x: andamento ? andamento(Q, m1) : undefined }); };
+    const a = P[0].t, b = P[P.length - 1].t; if (insieme(a, b, occupato) > (b - a) * 0.5) return; if (sulPosto(P, vicino.visite, casa, m)) { if (m === 'piedi') posto.push({ a, b, km: lungo(P) / 1e3, n: P.reduce((s, q) => s + (q.n || 0), 0), off: off(a) }); return; } const metti = (m1, Q) => { if (Q.length < 2) return; const pt = alleggerisci(Q.map((q) => q.p), m1); tenute.push({ m: m1, a: Q[0].t, b: Q[Q.length - 1].t, da: pt[0], al: pt[pt.length - 1], via: pt.slice(1, -1), km: lungo(Q) / 1e3, off: off(Q[0].t), fitta: 1, x: andamento ? andamento(Q, m1) : undefined }); };
     if (m === 'piedi') metti('piedi', P); else (mezzi ? mezzi(P) : [{ a: 0, b: P.length - 1, m: 'auto' }]).forEach((c) => metti(c.m, P.slice(c.a, c.b + 1)));
   });
   tenute.sort((x, y) => x.a - y.a); const mosse = tenute.filter((q) => q.fitta).map((q) => [q.a, q.b]); // una sosta con in mezzo una camminata sono due soste

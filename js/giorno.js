@@ -1,7 +1,7 @@
 // Una giornata vista da dentro: la mappa del percorso, i numeri, e ogni pezzo in fila. Ogni pezzo si apre nella sua schermata (tratta.js), dove si guarda e si corregge.
 import { dico, tx, LOC } from './lingua.js';
 import { oggi, dataLunga, limita } from './base.js';
-import { h, metti, bottone, apriFoglio } from './fogli.js';
+import { h, metti, bottone, apriFoglio, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { dati, dateViaggio, viaggioVero, nelViaggio, giornoIntero, orario, quotaDi } from './dati.js';
 import { distanzaKm, paeseDi } from './geo.js';
@@ -11,6 +11,7 @@ import { caricaLuoghi, luogo } from './luoghi.js';
 import { mappina, TINTE } from './mappina.js';
 import { quanti, passiDi, salitaDi, salitaStimata, kmPiedi, kmStimati } from './passi.js';
 import { eTrek } from './trekking.js';
+import { siPuo3D } from './sorvolo.js';
 import { apriTratta, domandaFermata, conRisposta, salvaTratte, puntaDi } from './tratta.js';
 
 export const piu = (g, n) => new Date(Date.parse(g + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -48,6 +49,9 @@ export function rigaGiorno(g, v, apri) {
 // Quello che di quel pezzo interessa subito: la punta di un viaggio, il passo di una camminata, il numero di un volo
 const detta = (t) => { if (t.m === 'aereo') return t.w && t.w.n ? t.w.n : ''; if (t.w && t.w.t === 'linea') return t.w.li; if (t.m === 'piedi') return t.w && t.w.b ? tx`battito ${t.w.b}` : ''; const p = puntaDi(t), m = Math.round(t.km / Math.max(t.min / 60, 0.02)); return p > m * 1.1 ? tx`punta ${p} km/h` : t.min >= 3 ? `${m} km/h` : ''; };
 
+// Tutta la giornata in 3D, come ogni suo pezzo: gli spostamenti uno dietro l'altro
+export const invitoGiorno3D = (g, r, prima = () => {}) => (r && r.l.some(siPuo3D) ? h('button.grande-invito.monti', { type: 'button', onclick: () => { prima(); import('./viaggio3d.js').then((m) => m.apriGiorno3D(g, r)).catch((e) => { console.warn('3d', e); avviso('Non riesco a caricare questa parte: controlla la connessione'); }); } }, icona('vetta', 26), 'La giornata in 3D', h('small', r.l.filter(siPuo3D).length > 1 ? 'Tutti gli spostamenti, uno dietro l\'altro' : 'Voli sopra il tuo percorso, con le montagne vere')) : null);
+
 // ---------- La giornata ----------
 // giorni: quelli fra cui ci si sposta con le frecce (un viaggio); senza, si va avanti e indietro nel calendario
 export function apriGiorno(g, { v = null, giorni = null } = {}) {
@@ -59,7 +63,7 @@ export function apriGiorno(g, { v = null, giorni = null } = {}) {
   const f0 = apriFoglio({ nome: 'giorno', titolo: dataLunga(g), vivo: false, corpo: (c, f) => {
     const R = vede(), uniche = R ? R.luoghi.filter((x, i, l) => l.indexOf(x) === i) : []; f.titolo(new Date(g + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', ...(g.slice(0, 4) === oggi().slice(0, 4) ? {} : { year: 'numeric' }) }), uniche.slice(0, 5).join(', '));
     const pr = vicino(-1), dp = vicino(1); f.azioni(h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Il giorno prima', disabled: !pr, onclick: () => cambiaGiorno(pr) }, icona('indietro', 20)), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Il giorno dopo', disabled: !dp, onclick: () => cambiaGiorno(dp) }, icona('avanti', 20)));
-    if (R && R.l.length) { if (!mappa) { mappa = mappina({ linee: R.l.map((t) => (t.m === 'aereo' && t.punti.length > 2 ? { ...t, vera: true } : t)), punti: R.soste.map((q) => [...q.p, q.n]), etichetta: 'Il percorso della giornata' }); mappa.classList.add('alta'); } metti(c, [mappa, rivedi()]); }
+    if (R && R.l.length) { if (!mappa) { mappa = mappina({ linee: R.l.map((t) => (t.m === 'aereo' && t.punti.length > 2 ? { ...t, vera: true } : t)), punti: R.soste.map((q) => [...q.p, q.n]), etichetta: 'Il percorso della giornata' }); mappa.classList.add('alta'); } metti(c, [mappa, rivedi(), invitoGiorno3D(g, R, () => { if (fermo) fermo(); })]); }
     metti(c, [numeri(), !r ? h('p.vuoto', 'Rimetto in fila la giornata…') : R.l.length ? h('section.sezione', h('h3', 'Com\'è andata', h('small', r.mano ? 'corretta da te' : 'tocca un pezzo per aprirlo')), fila()) : h('p.vuoto', { style: 'margin-top:18px' }, 'Di questo giorno non ho il percorso. Se Google Maps ce l\'ha, arriva con il file degli Spostamenti.'), r && parziale() ? confine() : null]);
   } });
   carica(); return f0;

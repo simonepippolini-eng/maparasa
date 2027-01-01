@@ -1,5 +1,5 @@
 // Che cosa entra nel film e quanto dura: quali giri di un anno, quali tratte di un viaggio, e da quanti chilometri in su si vedono.
-// Vale anche per il 3D di un viaggio o di un anno ({ viaggio, tre: true }, { anno, tre: true }): lì di base sceglie l'app, finché la persona non tocca qualcosa.
+// Vale anche per il 3D di un viaggio o di un anno ({ viaggio, tre: true }, { anno, tre: true }, { giorno, tre: true }): lì di base sceglie l'app, finché la persona non tocca qualcosa.
 // Spento vuol dire fuori dal video e dal conto. Troppo corto per lo slider vuol dire che non si vede, ma i chilometri contano.
 import { dico, tx, LOC } from './lingua.js';
 import { leggiLS, scriviLS, dataLunga, periodo } from './base.js';
@@ -13,7 +13,7 @@ import { quanti } from './passi.js';
 import { viaggioDi } from './dati.js';
 import { durataOk, orologio, pillole } from './durata.js';
 
-const LS = 'gev.montaggio', chiaveDi = (q) => (q.tre ? `3d:${q.viaggio || q.anno}` : q.anno ? `a:${q.anno}` : q.viaggio ? `v:${q.viaggio}` : q.giro ? chiaveGiro(q.giro) : '');
+const LS = 'gev.montaggio', chiaveDi = (q) => (q.tre ? `3d:${q.viaggio || q.anno || q.giorno}` : q.anno ? `a:${q.anno}` : q.viaggio ? `v:${q.viaggio}` : q.giro ? chiaveGiro(q.giro) : '');
 const PASSI_KM = [0, 2, 5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500];
 // La scelta fatta per quel film: { via: Set di chiavi spente, km: da quanti in su, piedi: le camminate, casa: anche i km di tutti i giorni, giornate: si vedono anche le giornate fuori, che non stanno fra i viaggi }. Resta su questo dispositivo
 export function sceltaDi(quale) {
@@ -27,7 +27,7 @@ const kmDetto = (v) => `${v < 10 ? v.toLocaleString(LOC, { maximumFractionDigits
 
 export function apriMontaggio(quale, fatto = () => {}, primaVolta = false) {
   const s = sceltaDi(quale), tre = !!quale.tre; let tratte = null, casa = null, dura = null, daSola = null;
-  if (tre) import('./viaggio3d.js').then(async (m) => { tratte = await m.voci3D(quale.viaggio ? viaggioDi(quale.viaggio) : null, quale.anno, s.dura); dura = m.quantoDura; daSola = m.daSola; if (!f0.chiuso) f0.ridisegna(); }).catch(() => { tratte = []; f0.ridisegna(); }); else if (!quale.anno) import('./film.js').then((m) => m.raccogli(quale)).then((r) => { tratte = r.tutte.filter((q) => q.ch && q.punti); if (!f0.chiuso) f0.ridisegna(); }).catch(() => { tratte = []; f0.ridisegna(); }); else quotidiani(quale.anno).then((r) => { casa = r; if (!f0.chiuso && r.km >= 50) f0.ridisegna(); }).catch(() => {});
+  if (tre) import('./viaggio3d.js').then(async (m) => { tratte = await m.voci3D(quale.viaggio ? viaggioDi(quale.viaggio) : null, quale.anno, s.dura, quale.giorno); dura = m.quantoDura; daSola = m.daSola; if (!f0.chiuso) f0.ridisegna(); }).catch(() => { tratte = []; f0.ridisegna(); }); else if (!quale.anno) import('./film.js').then((m) => m.raccogli(quale)).then((r) => { tratte = r.tutte.filter((q) => q.ch && q.punti); if (!f0.chiuso) f0.ridisegna(); }).catch(() => { tratte = []; f0.ridisegna(); }); else quotidiani(quale.anno).then((r) => { casa = r; if (!f0.chiuso && r.km >= 50) f0.ridisegna(); }).catch(() => {});
   const f0 = apriFoglio({ nome: 'montaggio', classe: 'alto', titolo: tre ? 'Cosa mettere nel 3D' : 'Cosa mettere nel film', vivo: false, corpo: (c, f) => {
     const giri = quale.anno && !tre ? giriDi(quale.anno) : null, voci = giri ? giri.map((g) => ({ ch: chiaveGiro(g), km: g.km, g })) : (tratte || []).map((q) => ({ ch: q.ch, km: q.km, q })); const acceso = (v) => (tre ? (s.auto ? v.q.app : siVede(v.q, s)) : !s.via.has(v.ch)), mano = () => { if (!tre || !s.auto) return; const ora = new Set(voci.filter(acceso).map((v) => v.ch)); s.auto = false; s.km = 0; s.piedi = true; s.via.clear(); s.si.clear(); s.no = new Set(voci.filter((v) => !ora.has(v.ch)).map((v) => v.ch)); }; // da qui in poi decide la persona: si parte da quello che si vedeva
     const cambia = (ch, si) => { mano(); if (tre) { s.no.delete(ch); s.si.delete(ch); if (si) s.si.add(ch); } if (si) s.via.delete(ch); else s.via.add(ch); aggiorna(); };

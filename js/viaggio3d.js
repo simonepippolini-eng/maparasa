@@ -8,7 +8,7 @@ import { info } from './geo.js';
 import { finaleDi, durataOk } from './durata.js';
 import { distanzaKm } from './geo.js';
 import { caricaLuoghi } from './luoghi.js';
-import { quanti, passiDelViaggio } from './passi.js';
+import { quanti, passiDelViaggio, passiDi } from './passi.js';
 import { MEZZI, perMezzo, kmMosse } from './mosse.js';
 import { cammino, puntaDi, nomeCitta, insieme, arco } from './tratta.js';
 import { racconta, piu } from './giorno.js';
@@ -112,16 +112,23 @@ function riepilogo(parti, ult) {
 export async function tratte3D(v) {
   await caricaLuoghi(); const d = dateViaggio(v), G = []; for (let g = d.dal, i = 0; g && g <= (d.al || d.dal) && g <= oggi() && i < 60; g = piu(g, 1), i++) G.push(g); const T = [], visti = new Map(); let salto = 0;
   for (const g of G) {
-    const r = await racconta(g, v).catch(() => null); if (!r) continue; const l = []; r.l.filter((t) => t.punti.length > 1 && (t.circa || r.circa || nelViaggio(v, g, t.o, t.min))).forEach((t) => { const u = l[l.length - 1]; if (u && u[0].m === t.m && t.m !== 'aereo' && t.o - u[u.length - 1].o - u[u.length - 1].min < 40 && distanzaKm(u[u.length - 1].punti[u[u.length - 1].punti.length - 1], t.punti[0]) < 3) u.push(t); else l.push([t]); });
-    for (const q of l) { let t = q.length > 1 ? insieme(q) : { ...q[0] }; t.circa = q.some((z) => z.circa); if (t.m === 'aereo' && t.punti.length < 4) t = { ...t, punti: arco(t.punti[0], t.punti[t.punti.length - 1]) }; if (t.punti.length < (t.km > 40 ? 2 : 4) || t.km < (aPiedi(t.m) ? 0.9 : 1.5)) { salto += t.km; continue; } const k = `${g}|${t.m}|${Math.round(t.km * 10) / 10}`, n = visti.get(k) || 0; visti.set(k, n + 1); T.push({ g, t, ch: n ? `${k}#${n}` : k, salto, trek: eTrek(g, t) }); salto = 0; }
+    const r = await racconta(g, v).catch(() => null); if (r) salto = pezziDi(g, r.l.filter((t) => t.punti.length > 1 && (t.circa || r.circa || nelViaggio(v, g, t.o, t.min))), T, visti, salto);
   } return T;
 }
+// I pezzi di un giorno: quelli attaccati dello stesso mezzo diventano uno. corti: in una giornata da sola contano anche le strade brevi. Torna i chilometri che non si vedono
+function pezziDi(g, tutte, T, visti, salto, corti = false) {
+  const l = []; tutte.forEach((t) => { const u = l[l.length - 1]; if (u && u[0].m === t.m && t.m !== 'aereo' && t.o - u[u.length - 1].o - u[u.length - 1].min < (corti ? 15 : 40) && distanzaKm(u[u.length - 1].punti[u[u.length - 1].punti.length - 1], t.punti[0]) < 3) u.push(t); else l.push([t]); });
+    for (const q of l) { let t = q.length > 1 ? insieme(q) : { ...q[0] }; t.circa = q.some((z) => z.circa); if (t.m === 'aereo' && t.punti.length < 4) t = { ...t, punti: arco(t.punti[0], t.punti[t.punti.length - 1]) }; if (t.punti.length < (t.km > 40 ? 2 : 4) || t.km < (corti ? 0.4 : aPiedi(t.m) ? 0.9 : 1.5)) { salto += t.km; continue; } const k = `${g}|${t.m}|${Math.round(t.km * 10) / 10}`, n = visti.get(k) || 0; visti.set(k, n + 1); T.push({ g, t, ch: n ? `${k}#${n}` : k, salto, trek: eTrek(g, t), corti }); salto = 0; }
+  return salto;
+}
+// La giornata da sola: tutti i suoi spostamenti, anche quelli di un chilometro. r: il racconto del giorno, già tagliato se fa parte di un viaggio
+export async function tratteGiorno(g, r = null) { await caricaLuoghi(); r = r || await racconta(g); const T = []; pezziDi(g, r.l.filter((t) => t.punti.length > 1 && t.m !== 'metro'), T, new Map(), 0, true); return T; }
 const costo = ({ t }, k = 1) => Math.max(1.2, corsaDi(t.km, t.m, t.m === 'aereo' || t.km > 30) * k) + 2.8, FINALE = 13;
 // Chi si vede. Se la persona non ha detto niente sceglie l'app, in circa tempo secondi: i voli, le strade lunghe e i trekking ci sono sempre; la stessa strada fatta due volte vale meno
 export function scelti(T, S, tempo = 90, k = 1) {
   if (S && !S.auto) return T.map((q, i) => ({ q, i })).filter(({ q }) => siVede(q, S));
-  const voto = ({ t, trek }, i) => (t.m === 'aereo' ? 12 : trek ? 9 : aPiedi(t.m) ? 3.6 + Math.min(2.4, t.km / 3) : t.km > LUNGA ? 7 + Math.min(3, t.km / 150) : 1.5 + t.km / 14) + (i === 0 || i === T.length - 1 ? 1.5 : 0), cand = T.map((q, i) => ({ q, i, w: voto(q, i) })).filter((z) => aPiedi(z.q.t.m) || z.q.t.km >= 4), presi = []; let speso = 0;
-  while (cand.length) { cand.sort((a, b) => b.w - a.w); const z = cand.shift(); if (z.w < (z.q.v ? 0.5 : 1.3)) break; const c = costo(z.q, k); if (presi.length && speso + c > tempo) { if (z.w < 6) continue; if (speso + c > tempo * 1.35) continue; } presi.push(z); speso += c; const p = z.q.t.punti; cand.forEach((y) => { const r = y.q.t.punti, vic = (a, b) => distanzaKm(a, b) < 5; if (y.q.t.m === z.q.t.m) y.w *= 0.94; if (z.q.v && y.q.v === z.q.v) y.w *= 0.5; /* in un anno si passa da tutti i viaggi, non si resta in uno solo */ if (y.q.t.m !== 'aereo' && ((vic(p[0], r[0]) && vic(p[p.length - 1], r[r.length - 1])) || (vic(p[0], r[r.length - 1]) && vic(p[p.length - 1], r[0])))) y.w *= y.q.t.km > LUNGA ? 0.8 : 0.45; }); }
+  const voto = ({ t, trek }, i) => (t.m === 'aereo' ? 12 : trek ? 9 : aPiedi(t.m) ? 3.6 + Math.min(2.4, t.km / 3) : t.km > LUNGA ? 7 + Math.min(3, t.km / 150) : 1.5 + t.km / 14) + (i === 0 || i === T.length - 1 ? 1.5 : 0), cand = T.map((q, i) => ({ q, i, w: voto(q, i) })).filter((z) => z.q.corti || aPiedi(z.q.t.m) || z.q.t.km >= 4), presi = []; let speso = 0;
+  while (cand.length) { cand.sort((a, b) => b.w - a.w); const z = cand.shift(); if (z.w < (z.q.corti ? 0 : z.q.v ? 0.5 : 1.3)) break; const c = costo(z.q, k); if (presi.length && speso + c > tempo) { if (z.w < 6) continue; if (speso + c > tempo * 1.35) continue; } presi.push(z); speso += c; const p = z.q.t.punti; cand.forEach((y) => { const r = y.q.t.punti, vic = (a, b) => distanzaKm(a, b) < 5; if (y.q.t.m === z.q.t.m) y.w *= 0.94; if (z.q.v && y.q.v === z.q.v) y.w *= 0.5; /* in un anno si passa da tutti i viaggi, non si resta in uno solo */ if (y.q.t.m !== 'aereo' && ((vic(p[0], r[0]) && vic(p[p.length - 1], r[r.length - 1])) || (vic(p[0], r[r.length - 1]) && vic(p[p.length - 1], r[0])))) y.w *= y.q.t.km > LUNGA ? 0.8 : 0.45; }); }
   return presi.sort((a, b) => a.i - b.i);
 }
 export const durata3D = (l) => Math.round(Math.min(TROPPO, l.reduce((s, q) => s + costo(q), 0)) + FINALE);
@@ -140,7 +147,7 @@ export const viaggiDi = (anno) => dati.viaggi.map((v) => ({ v, d: dateViaggio(v)
 export async function tratteAnno(anno) { const T = [], visti = new Set(); for (const v of viaggiDi(anno)) for (const q of await tratte3D(v)) { const chi = `${q.g}|${Math.round(q.t.o)}|${q.t.m}`; if (visti.has(chi)) continue; visti.add(chi); /* due viaggi che si toccano nello stesso giorno */ T.push({ ...q, v, ch: `${v.id}|${q.ch}` }); } return T; }
 export const siPuoAnno3D = (anno) => viaggiDi(anno).some((v) => (v.mosse || []).some((q) => q.p && q.m !== 'aereo' && q.km > 1));
 // Per il foglio delle scelte: le voci, e quali metterebbe l'app da sola
-export async function voci3D(v, anno = '', dura = 0) { const T = anno ? await tratteAnno(anno) : await tratte3D(v), app = daSola(T, dura); return T.map((q) => ({ ...q, m: q.t.m, km: q.t.km, da: { n: partenza(q.t) }, a: { n: arrivo(q.t) }, app: app.has(q.ch) })); }
+export async function voci3D(v, anno = '', dura = 0, g = '') { const T = g ? await tratteGiorno(g, pezzi1.get(g)) : anno ? await tratteAnno(anno) : await tratte3D(v), app = daSola(T, dura); return T.map((q) => ({ ...q, m: q.t.m, km: q.t.km, da: { n: partenza(q.t) }, a: { n: arrivo(q.t) }, app: app.has(q.ch) })); }
 // tempo: quanti secondi si hanno, finale escluso. S: cosa ha scelto la persona, durata compresa. T: le tratte, se si hanno già (un anno intero)
 export async function tappeDi(v, S = null, tempo = 90, T = null) {
   const dura = (S && S.dura) || 0, fila = !!T; T = T || await tratte3D(v); const presi = dura ? entroI(T, S, dura) : scelti(T, S, tempo, fila ? 0.7 : 1), via = S && !S.auto ? S.via : new Set(); if (!presi.length) return []; let km = 0; T.forEach((q) => { km += q.salto; q.prima = km; if (!via.has(q.ch)) km += q.t.km; }); // spento dalla persona vuol dire fuori anche dal conto
@@ -166,3 +173,14 @@ export async function apriAnno3D(anno) {
   Object.assign(fine, { kmTutti: Math.max(0, restano.reduce((s, v) => s + kmMosse(v), 0) - meno()), totali: [[String(restano.length), restano.length === 1 ? 'viaggio' : 'viaggi'], paesi.size ? [String(paesi.size), paesi.size === 1 ? 'paese' : 'paesi'] : null, ...perMezzo(mosse).map((z) => ({ ...z, km: z.km - meno(z.m) })).filter((z) => z.km >= 1).slice(0, 4).map((z) => [`${quanti(z.km)} km`, dico(MEZZI[z.m]).toLowerCase()])].filter(Boolean) });
   return apriSorvolo({ parti, dura: S.dura, scegli: { solo: T.length < 2, fuori: S.auto ? T.length - daSola(T, S.dura).size : T.length - scelti(T, S).length, apri: (f) => apriMontaggio(quale, () => rifai(f)) } });
 }
+// Una giornata in 3D: i suoi spostamenti uno dietro l'altro, con il mezzo di ognuno, e alla fine tutta la giornata dall'alto
+const pezzi1 = new Map(); // giorno → racconto di cui si sta facendo il 3D: il foglio delle scelte deve vedere gli stessi pezzi
+export async function apriGiorno3D(g, r = null) {
+  avviso('Metto in fila la giornata…'); if (r) pezzi1.set(g, r); else pezzi1.delete(g); const quale = { giorno: g, tre: true }, S = sceltaDi(quale), T = await tratteGiorno(g, r), parti = await tappeDi(null, S, 90, T), rifai = (f) => { chiudiFoglio(f); apriGiorno3D(g, r); };
+  if (!parti.length) { if (T.length) { avviso('Hai spento tutto: scegli almeno uno spostamento'); apriMontaggio(quale, () => apriGiorno3D(g, r)); return null; } avviso('Di questo giorno non ho le strade: qui il 3D non si può fare', { ms: 6000 }); return null; }
+  const tutte = r ? r.l : (await racconta(g)).l, tolti = S.auto ? [] : T.filter((q) => S.via.has(q.ch)), km = {}; tutte.forEach((t) => { km[t.m] = (km[t.m] || 0) + t.km; }); tolti.forEach((q) => { km[q.t.m] -= q.t.km; });
+  const voci = Object.entries(km).filter(([, k]) => k >= 0.1).sort((a, b) => b[1] - a[1]), passi = tolti.length || (r && r.parte) ? 0 : passiDi(g), da = Math.min(...tutte.map((t) => t.o)), a = Math.max(...tutte.map((t) => t.o + t.min)), fine = riepilogo(parti, parti[parti.length - 1]), detto = (k) => `${k < 10 ? k.toLocaleString(LOC, { maximumFractionDigits: 1 }) : quanti(k)} km`; parti.push(fine);
+  Object.assign(fine, { kmTutti: voci.reduce((s, [, k]) => s + k, 0), totali: [...voci.slice(0, 4).map(([m, k]) => [detto(k), dico(MEZZI[m] || 'Spostamento').toLowerCase()]), passi ? [quanti(passi), 'passi'] : null, tutte.some((t) => t.circa) || voci.length > 3 ? null : [`${ore1(da)} – ${ore1(a)}`, 'dalla prima all\'ultima strada']].filter(Boolean) });
+  return apriSorvolo({ parti, dura: S.dura, scegli: { solo: T.length < 2, fuori: S.auto ? T.length - daSola(T, S.dura).size : T.length - scelti(T, S).length, apri: (f) => apriMontaggio(quale, () => rifai(f)) } });
+}
+const ore1 = (m) => `${Math.floor((((m % 1440) + 1440) % 1440) / 60)}:${String(Math.floor((((m % 1440) + 1440) % 1440) % 60)).padStart(2, '0')}`;

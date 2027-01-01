@@ -95,8 +95,8 @@ export async function aggancia(punti, mezzo = 'auto') {
   const col = P.map((_, i) => posti[i].map((q) => ({ q, i, c: (q.d / sigma) ** 2 / 2, da: null, p: null }))), vivo = (l) => l.length && l.some((x) => x.c < Infinity); let inizio = 0; const catene = [];
   const chiudi = (fine) => { if (fine > inizio && vivo(col[fine])) { let u = col[fine].slice().sort((a, b) => a.c - b.c)[0]; const f = []; while (u) { f.push(u); u = u.da; } if (f.length > 1) catene.push(f.reverse()); } };
   for (let i = 1; i < P.length; i++) {
-    if (!vivo(col[i - 1])) { inizio = i; continue; } if (!col[i].length) { chiudi(i - 1); inizio = i + 1; continue; } const strada = L[id[i]] - L[id[i - 1]], base = col[i].map((x) => x.c); col[i].forEach((x) => { x.c = Infinity; });
-    col[i - 1].forEach((s) => { if (s.c === Infinity) return; const r = cammina(s.q.n, col[i].map((x) => x.q.n), strada * 1.7 + 60); col[i].forEach((x, k) => { if (!r.d.has(x.q.n)) return; const c = s.c + base[k] + Math.abs(r.d.get(x.q.n) - strada) / (piedi ? 6 : 9); if (c < x.c) { x.c = c; x.da = s; x.p = r.p; } }); });
+    if (!vivo(col[i - 1])) { inizio = i; continue; } if (!col[i].length) { chiudi(i - 1); inizio = i + 1; continue; } const strada = L[id[i]] - L[id[i - 1]], buco = id[i] - id[i - 1] < 2 && strada > 200, base = col[i].map((x) => x.c); col[i].forEach((x) => { x.c = Infinity; });
+    col[i - 1].forEach((s) => { if (s.c === Infinity) return; const r = cammina(s.q.n, col[i].map((x) => x.q.n), buco ? strada * 2.6 + 300 : strada * 1.7 + 60); col[i].forEach((x, k) => { if (!r.d.has(x.q.n)) return; const c = s.c + base[k] + Math.abs(r.d.get(x.q.n) - strada) / (buco ? 20 + strada * 0.12 : piedi ? 6 : 9); if (c < x.c) { x.c = c; x.da = s; x.p = r.p; } }); });
     if (!vivo(col[i])) { chiudi(i - 1); col[i].forEach((x, k) => { x.c = base[k]; x.da = null; }); inizio = i; }
   } chiudi(P.length - 1); if (!catene.length) return null;
   // si ricuce: strada dove c'è, GPS dove non c'è
