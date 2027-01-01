@@ -7,6 +7,6 @@ export const SERVIZIO_RINNOVO = '';
 export const RITORNO_GOOGLE = '';
 // La casa nuova del sito, e l'interruttore del cambio di indirizzo. Si accende quando il dominio risponde, l'indirizzo è fra le origini del client web di Google e app/versione.json ha «casa» uguale a CASA.
 export const CASA = 'https://app.maparasa.com/';
-export const CAMBIO = false;
+export const CAMBIO = true;
 // Il registro degli iscritti (servizio/registro.js). Vuoto = nessuno viene iscritto e nessuna apertura contata.
 export const REGISTRO = 'https://app.maparasa.com/api/';
