@@ -1,5 +1,19 @@
 [
   {
+    "v": "3.15",
+    "data": "2027-01-01",
+    "it": [
+      "Il 3D di un percorso fatto di notte adesso è di notte: luna, stelle, lampioni lungo le strade, finestre accese e monumenti illuminati. Al tramonto la luce cala piano, con l'ora del posto dov'eri.",
+      "Il 3D si apre anche per i percorsi con pochi punti registrati: li rimette sulle strade vere.",
+      "Chiese, torri, castelli e palazzi famosi prendono la loro forma da soli in tutto il mondo, mentre l'app prepara il percorso. Nuovi: Big Ben, San Pietro, la cupola di Brunelleschi, l'Arco di Trionfo."
+    ],
+    "en": [
+      "A route you took at night is now shown at night in 3D: moon, stars, street lights, lit windows and floodlit landmarks. At sunset the light fades gradually, using the local time of the place you were in.",
+      "3D also opens for routes with only a few recorded points: they're put back on the real roads.",
+      "Famous churches, towers, castles and palaces take their own shape by themselves, anywhere in the world, while the app prepares the route. New: Big Ben, St Peter's, Brunelleschi's dome, the Arc de Triomphe."
+    ]
+  },
+  {
     "v": "3.14",
     "data": "2027-01-01",
     "it": [
