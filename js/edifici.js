@@ -183,7 +183,8 @@ void main() { vec3 N = normalize(vN), b = pow(vB, vec3(1.45)) * uEspo; float d =
   vec3 o = b * (1.0 - fr) * (uOmbra * (vT < 0.9 ? vec3(1.55, 1.38, 1.18) : vec3(0.72 + 0.28 * N.z)) + uLuce * s) + uLuce * fr * min(ggx, 9.0) * s;
   vec3 R = reflect(V, N); R += (rum(vec2(vU, vH) * 0.11) - 0.5) * 0.05 * lucido; float su = smoothstep(-0.25, 0.08, R.z); vec3 rifl = mix(uOmbra * 0.30 + uLuce * 0.05, cielo(normalize(vec3(R.xy, max(R.z, 0.03)))), su); o += rifl * fr * mix(0.25, 1.35, lucido) * mix(0.6, 1.0, vS); // riflessi: sopra il cielo vero, sotto la città
   if (uSera > 0.0 && finestra > 0.0) { float chi = fract(sin(dot(stanza + vCaso * 17.0, vec2(12.9898, 78.233))) * 43758.5453); o += mix(vec3(1.0, 0.62, 0.28), vec3(0.86, 0.90, 1.0), step(0.86, fract(chi * 7.3))) * finestra * step(chi, 0.52) * (0.35 + chi) * 1.15 * uSera; } // le finestre accese, di sera
-  if (uSera > 0.0 && vT > 0.15 && vT < 0.9) o += b * vec3(1.0, 0.72, 0.42) * uSera * 0.85 * exp(-vH / 48.0); // i monumenti illuminati da sotto
+  if (uSera > 0.0 && vT > 0.44 && vT < 0.52) o += vec3(1.0, 0.56, 0.17) * uSera * (0.34 + 0.22 * rum(vec2(vU, vH) * 0.4)); // le torri di ferro hanno le luci dentro, fino in cima
+  else if (uSera > 0.0 && vT > 0.15 && vT < 0.9) o += b * vec3(1.0, 0.72, 0.42) * uSera * 0.85 * exp(-vH / 48.0); // i monumenti illuminati da sotto
   float neb = 1.0 - exp(-pow(d / uNebbia, 1.35)); o = mix(o, cielo(normalize(vec3(V.xy, max(V.z, 0.03)))) * 0.92, neb); col = vec4(pellicola(o), 1.0); }`;
 export const OV = `#version 300 es
 precision highp float; layout(location=0) in vec3 p; uniform mat4 uM; uniform vec3 uC; out float vD; void main() { vec3 q = p + normalize(uC - p) * 2.0; vD = distance(p, uC); gl_Position = uM * vec4(q, 1.0); }`;
