@@ -1,5 +1,17 @@
 [
   {
+    "v": "3.13",
+    "data": "2027-01-01",
+    "it": [
+      "Nel 3D adesso ci sono gli edifici veri: la pianta di ogni palazzo dalla mappa, il tetto dalla foto dall'alto e l'ombra del sole di quell'ora. Se un palazzo copre la strada, si abbassa per farti vedere.",
+      "Quando passi vicino a un monumento, un castello o un museo, compare il suo nome."
+    ],
+    "en": [
+      "3D now shows real buildings: each one's footprint comes from the map, its roof from the aerial photo, and its shadow from the sun at that hour. If a building hides the road, it ducks so you can see.",
+      "When you pass a monument, a castle or a museum, its name appears."
+    ]
+  },
+  {
     "v": "3.12",
     "data": "2027-01-01",
     "it": [

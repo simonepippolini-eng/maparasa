@@ -5,6 +5,7 @@ import { limita } from './base.js';
 const CASA = 'https://tiles.openfreemap.org/planet', Z = 14, LATO = 4096;
 let modello = null; const tempo1 = (ms) => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 const via = () => (modello = modello || fetch(CASA, { signal: tempo1(8000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('strade')))).then((j) => j.tiles[0]).catch((e) => { modello = null; throw e; }));
+export const modelloRiquadri = via; // serve anche a edifici.js
 // Un riquadro è scritto fitto, in protobuf. Qui si legge solo quello che serve: le strade, con che fondo hanno
 function leggi(b) {
   let i = 0; const num = () => { let v = 0, m = 1, c; do { c = b[i++]; v += (c & 127) * m; m *= 128; } while (c > 127); return v; }, salta = (t) => { if (t === 0) num(); else if (t === 1) i += 8; else if (t === 2) { const n = num(); i += n; } else if (t === 5) i += 4; else throw new Error('riquadro'); };
