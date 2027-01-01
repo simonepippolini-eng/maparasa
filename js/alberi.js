@@ -17,7 +17,7 @@ export function figuraFoglie(g) {
 
 // Le forme, in un cubo alto uno: posto, verso, [u, v, che cos'è: 0 tronco, 1 foglie, 2 chioma piena], quanto è in luce
 const tri = (v, l) => l.forEach((q) => v.push(...q));
-const tronco = (v, h, r) => { for (let i = 0; i < 4; i++) { const f = (k, z) => { const a = (k / 4) * 6.2832, q = r * (1 - z * 0.45); return [Math.cos(a) * q, Math.sin(a) * q, z * h, Math.cos(a), Math.sin(a), 0, 0, 0, 0, 0.7]; }, a = f(i, 0), b = f(i + 1, 0), c = f(i, 1), d = f(i + 1, 1); tri(v, [a, b, c, b, d, c]); } };
+const tronco = (v, h, r) => { for (let i = 0; i < 4; i++) { const f = (k, z) => { const a = (k / 4) * 6.2832, q = r * (1 - z * 0.45); return [Math.cos(a) * q, Math.sin(a) * q, z * h, Math.cos(a), Math.sin(a), 0, k / 4, z, 0, 0.7]; }, a = f(i, 0), b = f(i + 1, 0), c = f(i, 1), d = f(i + 1, 1); tri(v, [a, b, c, b, d, c]); } };
 // una palla irregolare: il cuore scuro della chioma, o la chioma intera vista da lontano
 const palla = (v, c, rx, rz, giri, fasce, mosso, tipo, luce, s) => { const P = Array.from({ length: fasce + 1 }, (_, j) => Array.from({ length: giri }, (_, i) => { const t = (j / fasce) * Math.PI, a = ((i + (j % 2) * 0.5) / giri) * 6.2832, k = j % fasce ? 1 + (s() - 0.5) * mosso : 1, n = [Math.sin(t) * Math.cos(a), Math.sin(t) * Math.sin(a), -Math.cos(t)]; return [c[0] + n[0] * rx * k, c[1] + n[1] * rx * k, c[2] + n[2] * rz * k, ...n, a, t, tipo, luce * (0.55 + 0.45 * (0.5 + 0.5 * n[2]))]; })); for (let j = 0; j < fasce; j++) for (let i = 0; i < giri; i++) { const i1 = (i + 1) % giri, a = P[j][i], b = P[j][i1], d = P[j + 1][i], e = P[j + 1][i1]; if (j) tri(v, [a, b, d]); if (j < fasce - 1) tri(v, [b, e, d]); } };
 function latifoglia(mezza = false) {
@@ -63,7 +63,7 @@ ${RUMORE}
 ${NUVOLE}
 ${OMBRA}
 void main() { float a = 1.0, luceF = 1.0; vec3 N = normalize(vN), b = pow(vB, vec3(1.45)) * uEspo * 1.7; float d = distance(vP, uC);
-  if (vT < 0.5) b = vec3(0.17, 0.125, 0.09) * uEspo * (0.7 + 0.6 * rum(vec2(vP.x + vP.y, vP.z * 0.3) * 5.0));
+  if (vT < 0.5) b = vec3(0.17, 0.125, 0.09) * uEspo * (0.55 + 0.9 * abs(rum(vec2(vK.x * 22.0 + rum(vK * vec2(4.0, 9.0)) * 3.0, vK.y * 11.0)) - 0.45) * 2.0); // corteccia
   else if (vT < 1.5) { vec4 f = texture(uFoglie, vK); float w = max(fwidth(f.a), 0.02), lod = max(0.0, log2(max(length(dFdx(vK * vec2(512.0, 256.0))), length(dFdy(vK * vec2(512.0, 256.0)))))); a = clamp((f.a * (1.0 + lod * 0.22) - 0.45) / w + 0.5, 0.0, 1.0); if (a < mix(0.5, 0.06, uMorbidi)) discard; b *= pow(f.rgb / vec3(0.56, 0.57, 0.48), vec3(1.35)); luceF = 1.0; }
   else { float q = rum(vP.xy * 1.5 + vP.z * 1.1) * 0.55 + rum(vP.yz * 3.3 + vP.x * 2.1) * 0.45, vic = 1.0 - smoothstep(900.0, 2600.0, d); vec3 V0 = normalize(uC - vP); if (abs(dot(N, V0)) < (q - 0.25) * 0.55 * vic) discard; b *= mix(1.0, 0.45 + 1.1 * q, vic); N = normalize(N + (vec3(q, rum(vP.zx * 2.0), rum(vP.xy * 2.4)) - 0.5) * 1.1 * vic); }
   if (uManto.x > 0.0 && vT > 0.5) b = mix(b, vec3(0.80, 0.84, 0.90), smoothstep(0.15, 0.8, N.z) * 0.75 * uManto.x * smoothstep(uManto.y - 170.0, uManto.y + 170.0, vP.z + uZ0));

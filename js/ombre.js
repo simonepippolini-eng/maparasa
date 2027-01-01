@@ -2,8 +2,8 @@
 import { croce, punto, unita } from './vettori.js';
 const LARGO = 560, ALTO = 1500, PASSO = 110;
 // Da mettere in testa agli shader che ricevono l'ombra; n: quanto staccarsi dalla superficie, perché non si faccia ombra da sola
-export const OMBRA = `precision highp sampler2DShadow; uniform sampler2DShadow uMappa; uniform mat4 uMO; uniform float uHaMappa, uGrana;
-float ombraSole(vec3 p, vec3 n) { if (uHaMappa < 0.5) return 1.0; vec3 q = (uMO * vec4(p + n, 1.0)).xyz * 0.5 + 0.5; vec2 m = abs(q.xy - 0.5); float l = max(m.x, m.y); if (l > 0.49 || q.z > 0.999) return 1.0; float s = 0.0; for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 0.4; s += texture(uMappa, vec3(q.xy + (i == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * 1.3 * uGrana), q.z)); } return mix(s / 5.0, 1.0, smoothstep(0.43, 0.49, l)); }`;
+export const OMBRA = `precision highp sampler2DShadow; uniform sampler2DShadow uMappa; uniform mat4 uMO; uniform float uHaMappa, uGrana, uRicco;
+float ombraSole(vec3 p, vec3 n) { if (uHaMappa < 0.5) return 1.0; vec3 q = (uMO * vec4(p + n, 1.0)).xyz * 0.5 + 0.5; vec2 m = abs(q.xy - 0.5); float l = max(m.x, m.y); if (l > 0.49 || q.z > 0.999) return 1.0; if (uRicco < 0.5) return mix(texture(uMappa, q), 1.0, smoothstep(0.43, 0.49, l)); float s = 0.0; for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 0.4; s += texture(uMappa, vec3(q.xy + (i == 0 ? vec2(0.0) : vec2(cos(a), sin(a)) * 1.3 * uGrana), q.z)); } return mix(s / 5.0, 1.0, smoothstep(0.43, 0.49, l)); }`;
 const CASE = `#version 300 es
 precision highp float; layout(location=0) in vec3 p; layout(location=1) in float h; uniform mat4 uM; void main() { gl_Position = uM * vec4(p + vec3(0.0, 0.0, h), 1.0); }`;
 const ALBERI = `#version 300 es

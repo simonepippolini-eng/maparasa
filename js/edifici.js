@@ -157,13 +157,13 @@ export async function costruisci(ril, E, foto, L, via = () => false) {
 }
 // ---------- Il disegno ----------
 export const EV = `#version 300 es
-precision highp float; layout(location=0) in vec3 p; layout(location=1) in float h; layout(location=2) in vec3 cu; layout(location=3) in vec4 n; layout(location=4) in vec4 tinta; uniform mat4 uM; uniform vec3 uC; uniform vec4 uQui; uniform float uL, uTaglio; uniform sampler2D uNorm; out vec3 vN, vP, vB; out float vS, vH, vU, vT, vCaso;
+precision highp float; layout(location=0) in vec3 p; layout(location=1) in float h; layout(location=2) in vec3 cu; layout(location=3) in vec4 n; layout(location=4) in vec4 tinta; uniform mat4 uM; uniform vec3 uC; uniform vec4 uQui; uniform float uL, uTaglio; uniform sampler2D uNorm; out vec3 vN, vP, vB; out float vS, vH, vU, vT, vCaso, vGiu;
 void main() { float a = h; vec2 dir = uC.xy - uQui.xy; float lontana = max(length(dir), 1.0); dir /= lontana; vec2 v = cu.xy - uQui.xy; float s = dot(v, dir), l = abs(dot(v, vec2(-dir.y, dir.x))), largo = max(26.0, uQui.w) + max(s, 0.0) * 0.12;
   // le case fra la camera e chi si muove si abbassano quel tanto che basta per vederlo
   float tetto = max(4.0, uQui.z - p.z + max(s - 12.0, 0.0) * (uC.z - uQui.z) / lontana * 0.75), dentro = uTaglio * (1.0 - smoothstep(largo, largo + 45.0, l)) * smoothstep(-largo - 30.0, -largo, s); a = mix(a, min(a, tetto), dentro);
-  vP = p + vec3(0.0, 0.0, a); vN = n.xyz; vT = n.w; vH = a; vU = cu.z; vB = tinta.rgb; vCaso = tinta.a; vS = abs(cu.x) > uL ? 1.0 : texture(uNorm, vec2(cu.x / uL + 0.5, 0.5 - cu.y / uL)).b; gl_Position = uM * vec4(vP, 1.0); }`;
+  vP = p + vec3(0.0, 0.0, a); vGiu = h - a; vN = n.xyz; vT = n.w; vH = a; vU = cu.z; vB = tinta.rgb; vCaso = tinta.a; vS = abs(cu.x) > uL ? 1.0 : texture(uNorm, vec2(cu.x / uL + 0.5, 0.5 - cu.y / uL)).b; gl_Position = uM * vec4(vP, 1.0); }`;
 export const EF = ({ ARIA, RUMORE, NUVOLE, OMBRA }) => `#version 300 es
-precision highp float; precision highp sampler2DArray; precision highp usampler2D; in vec3 vN, vP, vB; in float vS, vH, vU, vT, vCaso; uniform vec3 uLuce, uOmbra; uniform vec2 uManto; uniform float uZ0, uEspo, uTira, uL, uHaFoto, uSera, uSud; uniform vec3 uGuad; uniform sampler2D uFoto; uniform sampler2DArray uFini; uniform usampler2D uIndice; uniform vec4 uGriglia; out vec4 col;
+precision highp float; precision highp sampler2DArray; precision highp usampler2D; in vec3 vN, vP, vB; in float vS, vH, vU, vT, vCaso, vGiu; uniform vec3 uLuce, uOmbra; uniform vec2 uManto; uniform float uZ0, uEspo, uTira, uL, uHaFoto, uSera, uSud; uniform vec3 uGuad; uniform sampler2D uFoto; uniform sampler2DArray uFini; uniform usampler2D uIndice; uniform vec4 uGriglia; out vec4 col;
 ${ARIA}
 ${RUMORE}
 ${NUVOLE}
@@ -171,7 +171,7 @@ ${OMBRA}
 float sorte(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 float entro(float a, float b, float x, float e) { return smoothstep(a - e, a + e, x) * (1.0 - smoothstep(b - e, b + e, x)); }
 // La materia del muro. che: 0 intonaco poroso, 1 intonaco tirato, 2 mattone, 3 pietra a blocchi. M: metri lungo il muro e da terra; px: quanti metri fa un punto dello schermo. Torna il colore e, in w, il rilievo
-vec4 materia(vec3 b, vec2 M, float px, float che, float chi) {
+vec4 materia(vec3 b, vec2 M, float px, float che, float chi) { if (uRicco < 0.5) return vec4(b * (0.90 + 0.20 * rum(M * 0.22 + chi * 50.0)), 0.0);
   float n1 = rum(M * 0.22 + chi * 50.0), n2 = rum(M * 1.3 + 7.0), n3 = rum(M * 4.3 + 3.0), n4 = rum(M * 15.0), f3 = 1.0 - smoothstep(0.10, 0.28, px), f4 = 1.0 - smoothstep(0.03, 0.08, px), h = 0.0; float cola = smoothstep(0.52, 0.92, rum(vec2(M.x * 1.15 + chi * 90.0, M.y * 0.09))), lu = dot(b, vec3(0.3, 0.55, 0.15));
   b *= 0.90 + 0.20 * n1; // zone più chiare e più scure, come un muro vero
   if (che < 0.5) { h = n2 * 0.25 + n3 * 0.45 * f3 + n4 * 0.45 * f4; b *= 0.87 + 0.13 * n2 + 0.15 * n3 * f3; b *= 1.0 - 0.34 * f3 * smoothstep(0.66, 0.88, n3) - 0.22 * f4 * smoothstep(0.60, 0.85, n4); b = mix(b, b * vec3(0.80, 0.76, 0.72), cola * 0.55); }
@@ -205,7 +205,7 @@ void main() { vec3 N = normalize(vN), b = pow(vB, vec3(1.45)) * uEspo; float d =
   { vec3 px = dFdx(vP), py = dFdy(vP), q1 = cross(py, N), q2 = cross(N, px); float D = dot(px, q1), forza = 0.035 * (1.0 - smoothstep(120.0, 420.0, d)) * (1.0 - lucido); if (forza > 0.0) N = normalize(abs(D) * N - forza * sign(D) * (dFdx(rilievo) * q1 + dFdy(rilievo) * q2)); }
   // materiali: pietra e intonaco un po' ruvidi, vetro liscio che riflette il cielo di adesso, metallo nei telai
   if (vT < 0.9) { float g = rum(vec2(vU, vH) * 0.55) * 0.6 + rum(vec2(vU, vH) * 2.3) * 0.4, vicino = 1.0 - smoothstep(700.0, 2600.0, d); b *= 1.0 + (g - 0.5) * 0.20 * vicino * (1.0 - lucido); ruvido -= g * 0.14; } ruvido = mix(ruvido, 0.09, lucido);
-  float ns = dot(N, uS), s = max(0.0, ns) * vS * mix(0.30, 1.0, nuvole(vP)) * (ns > 0.0 ? ombraSole(vP, normalize(vN) * 0.9) : 1.0); vec3 V = (vP - uC) / d, H = normalize(uS - V); float nv = max(dot(N, -V), 0.02), nh = max(dot(N, H), 0.0), a2 = pow(ruvido, 4.0), dd = nh * nh * (a2 - 1.0) + 1.0, k = ruvido * ruvido * 0.5, ggx = a2 / (3.1416 * dd * dd) / (4.0 * mix(nv, 1.0, k) * mix(max(ns, 0.05), 1.0, k)); vec3 f0 = mix(vec3(mix(0.04, 0.10, lucido)), b, metallo), fr = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0);
+  float ns = dot(N, uS), s = max(0.0, ns) * vS * mix(0.30, 1.0, nuvole(vP)) * (ns > 0.0 ? ombraSole(vP + vec3(0.0, 0.0, vGiu), normalize(vN) * 1.1) : 1.0); vec3 V = (vP - uC) / d, H = normalize(uS - V); float nv = max(dot(N, -V), 0.02), nh = max(dot(N, H), 0.0), a2 = pow(ruvido, 4.0), dd = nh * nh * (a2 - 1.0) + 1.0, k = ruvido * ruvido * 0.5, ggx = a2 / (3.1416 * dd * dd) / (4.0 * mix(nv, 1.0, k) * mix(max(ns, 0.05), 1.0, k)); vec3 f0 = mix(vec3(mix(0.04, 0.10, lucido)), b, metallo), fr = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0);
   vec3 o = b * (1.0 - fr) * (uOmbra * (vT < 0.9 ? vec3(1.55, 1.38, 1.18) : vec3(0.72 + 0.28 * N.z)) + uLuce * s) + uLuce * fr * min(ggx, 9.0) * s;
   vec3 R = reflect(V, N); R += (rum(vec2(vU, vH) * 0.11) - 0.5) * 0.05 * lucido; float su = smoothstep(-0.25, 0.08, R.z); vec3 rifl = mix(uOmbra * 0.30 + uLuce * 0.05, cielo(normalize(vec3(R.xy, max(R.z, 0.03)))), su); o += rifl * fr * mix(0.25, 1.35, lucido) * mix(0.6, 1.0, vS); // riflessi: sopra il cielo vero, sotto la città
   if (uSera > 0.0 && finestra > 0.0) { float chi = fract(sin(dot(stanza + vCaso * 17.0, vec2(12.9898, 78.233))) * 43758.5453); o += mix(vec3(1.0, 0.62, 0.28), vec3(0.86, 0.90, 1.0), step(0.86, fract(chi * 7.3))) * finestra * step(chi, 0.52) * (0.35 + chi) * 1.15 * uSera; } // le finestre accese, di sera
