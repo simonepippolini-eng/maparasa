@@ -8,11 +8,13 @@ import { info, distanzaKm, paeseDi } from './geo.js';
 import { dati, visto, cambia, cambiaAnnullabile } from './dati.js';
 import { cittaTutte, cittaVicina } from './schede.js';
 import { mettiPercorsi, percorsoDi } from './percorsi.js';
-import { MEZZI, perMezzo, lunghezza, snellisci } from './mosse.js';
+import { MEZZI, perMezzo, lunghezza, snellisci, codifica, decodifica } from './mosse.js';
 import { apriControllo } from './tratte.js';
 import { abituale, aggiungiAbituale } from './zona.js';
 import { guardaCorso } from './corso.js';
 import { leggiMarcia, conMarcia } from './marcia.js';
+import { leggiTraccia, conTraccia } from './traccia.js';
+import { sullaStrada } from './strade.js';
 import { senzaSalti, pezzi, cambi, caricaStazioni, caricaMetro, inMetro, andamento } from './ritmo.js';
 import { colmaViaggi, guardaGiorni, giornoNoto } from './colma.js';
 import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine, tragittiDa, confrontaTragitti, percorsiDi, usciteDi, aeroporti, vicinoA } from './spostamenti.js';
@@ -143,10 +145,20 @@ async function segnaUscite(x, dal) {
   if (!x.tratte.some((q) => q.m === 'piedi')) return; const note = new Set(dati.uscite.map((u) => u.g)); let nuove = (await usciteDi(x)).filter((u) => u.t !== 'bici' && u.km >= 5 && u.g >= dal && u.g < oggi() && !note.has(u.g) && !comodino(u)); const diG = new Set(); for (const u of nuove) { const p = await percorsoDi(u.g).catch(() => null); if (p && !p.d) diG.add(u.g); } nuove = nuove.filter((u) => !diG.has(u.g)); /* quel giorno l'ha già raccontato Google: le sue uscite ci sono */ if (nuove.length) cambia({ t: 'uscite', l: nuove });
 }
 // Il percorso di ogni giorno, dai punti del telefono. La prima volta con una versione che li legge meglio si ripassa l'ultimo mese e mezzo
-const RIPASSO = 4;
+const RIPASSO = 5;
+// Fra un punto e l'altro non si tira dritto: si segue la strada, che la mappa conosce. Quello già fatto si tiene da parte, così non si riscaricano le strade a ogni apertura. Senza rete si riprova la volta dopo.
+async function suStrade(l, dal) {
+  const memo = leggiLS('gev.strade', {}) || {}, ora = {}, fine = Date.now() + 25000;
+  for (const q of l.slice().sort((x, y) => y.a - x.a)) {
+    const corta = q.m === 'piedi' || q.m === 'bici'; if (q.a < dal || !['auto', 'bus', 'altro', 'treno', 'tram', 'piedi', 'bici'].includes(q.m) || (corta && !q.fitta) || (q.m === 'treno' && q.fitta)) continue;
+    const pt = [q.da, ...q.via, q.al], ch = [q.m, Math.round(q.a / 1e3), Math.round(q.b / 1e3), pt.length].join('.'); let s = memo[ch];
+    if (s === undefined && Date.now() < fine && navigator.onLine !== false) { try { const v = await Promise.race([sullaStrada(pt, q.m === 'altro' ? 'auto' : q.m), new Promise((ok, no) => { setTimeout(() => no(new Error('tardi')), 9000); })]); s = v ? codifica(snellisci(v, 0.00003), true) : ''; } catch (e) { console.warn('strade', e); } }
+    if (s === undefined) continue; if (Object.keys(ora).length < 90) ora[ch] = s; if (!s) continue; const v = decodifica(s); q.da = v[0]; q.al = v[v.length - 1]; q.via = v.slice(1, -1); q.km = lunghezza(v);
+  } scriviLS('gev.strade', ora);
+}
 async function salvaPercorsi(a) {
   const prima = leggiLS('gev.tragitti', 0), ultimo = prima && leggiLS('gev.recupero', 0) !== RIPASSO ? Math.min(prima, Date.now() - 41 * G) : prima, l = await a.punti(ultimo ? ultimo - 20 * G : 0); if (!l.length) return null; await Promise.all([caricaStazioni(), caricaMetro()]);
-  const vicino = daVicino(l); try { conMarcia(vicino.tratte, a.marcia ? leggiMarcia(await a.marcia(l[0])) : [], l); } catch (e) { console.warn('marcia', e); } const dal = ultimo ? new Date(ultimo - 4 * G).toISOString().slice(0, 10) : ''; await mettiPercorsi(Object.fromEntries(Object.entries(percorsiDi(vicino)).filter(([g]) => g >= dal)), true).then(() => scriviLS('gev.recupero', RIPASSO)).catch((e) => console.warn('percorsi', e)); return { l, vicino, dal };
+  const dal0 = ultimo ? ultimo - 4 * G : 0; let vicino = daVicino(l); try { if (a.traccia) vicino = conTraccia(vicino, leggiTraccia(await a.traccia(dal0)), { mezzi: cambi, andamento }); } catch (e) { console.warn('traccia', e); } await suStrade(vicino.tratte, dal0).catch((e) => console.warn('strade', e)); try { conMarcia(vicino.tratte, a.marcia ? leggiMarcia(await a.marcia(l[0])) : [], l); } catch (e) { console.warn('marcia', e); } const dal = ultimo ? new Date(ultimo - 4 * G).toISOString().slice(0, 10) : ''; await mettiPercorsi(Object.fromEntries(Object.entries(percorsiDi(vicino)).filter(([g]) => g >= dal)), true).then(() => scriviLS('gev.recupero', RIPASSO)).catch((e) => console.warn('percorsi', e)); return { l, vicino, dal };
 }
 // Gli spostamenti fra città, anche in giornata: si salvano da soli per i ricordi dell'anno. Si rilegge un po' indietro, così la partenza c'è sempre.
 // Da lontano si sa solo che ci si è spostati: come, e per quanti chilometri, lo dicono i pezzi visti da vicino

@@ -1,5 +1,17 @@
 [
   {
+    "v": "3.9",
+    "data": "2027-01-01",
+    "it": [
+      "I percorsi seguono le strade: fra un punto e l'altro non tiro più una riga dritta sopra le case, nemmeno nei giorni già registrati.",
+      "Le posizioni di ogni giorno si salvano con la precisione di un metro, prima erano undici."
+    ],
+    "en": [
+      "Routes follow the roads: between one point and the next I no longer draw a straight line over the houses, not even on days already recorded.",
+      "Each day's positions are saved to the nearest metre; it used to be eleven."
+    ]
+  },
+  {
     "v": "3.8",
     "data": "2026-12-31",
     "it": [

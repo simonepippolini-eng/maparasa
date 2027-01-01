@@ -5,15 +5,16 @@ export const MEZZI = { aereo: 'In aereo', treno: 'In treno', metro: 'In metro', 
 export const MAX_TRATTE = 160;
 export const suRotaia = (m) => m === 'treno' || m === 'metro' || m === 'tram';
 // Tracciato in lettere (formato polyline, precisione di 11 metri): un viaggio intero pesa pochi KB
-export function codifica(pt) {
-  let s = '', x = 0, y = 0; const num = (n) => { let v = n < 0 ? ~(n << 1) : n << 1; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } s += String.fromCharCode(v + 63); };
-  pt.forEach(([lon, lat]) => { const a = Math.round(lat * 1e4), b = Math.round(lon * 1e4); num(a - y); num(b - x); y = a; x = b; }); return s;
+// fine: un metro invece di undici, per i percorsi di ogni giorno. Un «!» davanti dice che è così
+export function codifica(pt, fine = false) {
+  const K = fine ? 1e5 : 1e4; let s = '', x = 0, y = 0; const num = (n) => { let v = n < 0 ? ~(n << 1) : n << 1; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } s += String.fromCharCode(v + 63); };
+  pt.forEach(([lon, lat]) => { const a = Math.round(lat * K), b = Math.round(lon * K); num(a - y); num(b - x); y = a; x = b; }); return fine ? '!' + s : s;
 }
 export function decodifica(s) {
-  const o = []; let i = 0, x = 0, y = 0; const num = () => { let r = 0, k = 0, b; do { b = s.charCodeAt(i++) - 63; if (!(b >= 0) || k > 30) throw new Error('tracciato'); r |= (b & 0x1f) << k; k += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
-  while (i < s.length) { y += num(); x += num(); o.push([x / 1e4, y / 1e4]); } return o;
+  const o = [], fine = s[0] === '!', K = fine ? 1e5 : 1e4; let i = fine ? 1 : 0, x = 0, y = 0; const num = () => { let r = 0, k = 0, b; do { b = s.charCodeAt(i++) - 63; if (!(b >= 0) || k > 30) throw new Error('tracciato'); r |= (b & 0x1f) << k; k += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < s.length) { y += num(); x += num(); o.push([x / K, y / K]); } return o;
 }
-export function tracciatoBuono(s) { try { return typeof s === 'string' && s.length > 3 && s.length <= 6000 && /^[?-~]+$/.test(s) && decodifica(s).every((q) => Math.abs(q[0]) <= 180.01 && Math.abs(q[1]) <= 90); } catch (e) { return false; } }
+export function tracciatoBuono(s) { try { return typeof s === 'string' && s.length > 3 && s.length <= 6000 && /^!?[?-~]+$/.test(s) && decodifica(s).every((q) => Math.abs(q[0]) <= 180.01 && Math.abs(q[1]) <= 90); } catch (e) { return false; } }
 // A volte Google scrive la città sbagliata come partenza o arrivo (Bologna, quando il treno parte da Milano) mentre la strada è giusta.
 // Se il primo punto è lontano dal secondo e dal posto in cui si era prima, si toglie; lo stesso in fondo. prima, dopo: dove si era e dove si va dopo
 export function capiGiusti(pt, prima, dopo) {

@@ -61,7 +61,7 @@ function trova(r, chi) {
 // ---------- Le correzioni ----------
 // Riscrive le tratte di un giorno, e il viaggio di quel giorno le prende così come sono. dopo(): quando è salvato, e quando si annulla
 export function salvaTratte(r, l, detto, dopo = () => {}) {
-  const g = r.g, era = r.p ? { ...r.p } : null, lettere = (t) => [t.m, Math.round(t.o), Math.round(t.min), Math.round(t.km * 10) / 10, codifica(t.punti), ...(t.x ? [t.x] : [])], prima = JSON.parse(JSON.stringify(viaggiDel(g)));
+  const g = r.g, era = r.p ? { ...r.p } : null, lettere = (t) => [t.m, Math.round(t.o), Math.round(t.min), Math.round(t.km * 10) / 10, codifica(t.punti, true), ...(t.x ? [t.x] : [])], prima = JSON.parse(JSON.stringify(viaggiDel(g)));
   const scrivi = async (p, com = null) => { await scriviGiorno(g, p); for (const w of viaggiDel(g)) riscriviGiorno(w, g, await percorsoDi(g)); if (com) cambia({ t: 'insieme', ops: com.map((w) => ({ t: 'viaggio', v: w })) }); await dopo(); };
   return scrivi({ s: l.map(lettere), f: era ? era.f : [] }).then(() => avviso(detto, { azione: 'Annulla', fai: () => scrivi(era ? { s: era.s, f: era.f } : { s: r.l.map((t) => [t.m, t.o, t.min, t.km, codifica(t.punti)]), f: [] }, prima), ms: 8000 })).catch((e) => { console.warn(e); avviso('Non sono riuscito a salvare la correzione'); });
 }

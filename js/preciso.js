@@ -1,4 +1,4 @@
-// Il percorso preciso: col GPS, un punto ogni mezzo minuto. Consuma, quindi si accende solo quando serve: in viaggio o per una camminata. Se la persona l'ha acceso, resta acceso finché non lo spegne lei: vedi tieniAccesa().
+// Il percorso preciso: col GPS, un punto ogni cinque o dieci secondi mentre ci si muove; da fermi riposa. Consuma, quindi si accende solo quando serve: in viaggio o per una camminata. Se la persona l'ha acceso, resta acceso finché non lo spegne lei: vedi tieniAccesa().
 import { tx, dico, LOC } from './lingua.js';
 import { ascolta, leggiLS, scriviLS } from './base.js';
 import { h, avviso } from './fogli.js';
@@ -9,21 +9,21 @@ import { guardaPermessi, statoPermessi, passo } from './posizione.js';
 export const siPuo = () => { const a = app(); return !!(a && a.preciso); }; // le app prima della 2.9 non lo sanno fare
 // Acceso vuol dire che il telefono sta davvero usando il GPS, non solo che l'hai chiesto
 const va = (s) => !!(s && s.preciso);
-const VECCHIA = 'Resta accesa finché non la spegni tu. Se la batteria scende sotto il 15% passo a un punto ogni venti minuti, e riparte quando riapri l\'app.', NUOVA = 'Resta accesa finché non la spegni tu. Vicino a casa e con poca batteria rallenta da sola, e poi torna precisa.', resta = (s) => (s && s.precisoResta ? NUOVA : VECCHIA); // dalla 2.16 l'app non spegne mai da sola, rallenta
+const VECCHIA = 'Resta accesa finché non la spegni tu. Se la batteria scende sotto il 15% passo a un punto ogni venti minuti, e riparte quando riapri l\'app.', NUOVA = 'Resta accesa finché non la spegni tu. Da fermo il GPS riposa e riparte quando ti muovi; con poca batteria rallenta.', resta = (s) => (s && s.precisoResta ? NUOVA : VECCHIA); // dalla 2.16 l'app non spegne mai da sola, rallenta
 const detto = (s) => dico(!va(s) ? 'Spento: il GPS non lo uso. Segno un punto ogni venti minuti circa, e non consuma quasi niente.' : resta(s));
 // Quello che ha scelto la persona, a parte da quello che fa Android: le app prima della 2.16 sotto il 15% di batteria, a casa o alle 3 di notte spengono il GPS e da sole non lo riaccendono
 const VOLUTA = 'gev.precisa', vuole = (si) => scriviLS(VOLUTA, si), scarico = async () => { try { const b = await navigator.getBattery(); return !b.charging && b.level <= 0.15; } catch (e) { return false; } };
 export async function tieniAccesa() {
   const a = app(); let s = statoPermessi(); if (!a || !s) return;
   if (s.diario) await a.diario(true).catch(() => {}); // si riaggancia la raccolta normale: dopo un riavvio del telefono Android può averla lasciata cadere
-  if (!siPuo()) return; if (va(s)) { vuole(true); return; } if (!leggiLS(VOLUTA, false) || !s.diario || !s.esatta || await scarico()) return;
+  if (!siPuo()) return; if (va(s)) { vuole(true); if (s.moto === false && !leggiLS('gev.moto-chiesto', false)) { scriviLS('gev.moto-chiesto', true); avviso('I passi del telefono mi dicono quando cammini davvero: il percorso viene più preciso e consuma meno', { azione: 'Usali', fai: () => a.chiedi('moto').then(() => a.preciso(false)).then(() => a.preciso(true)), ms: 14000 }); } return; } if (!leggiLS(VOLUTA, false) || !s.diario || !s.esatta || await scarico()) return;
   await a.preciso(true); s = await guardaPermessi(); if (va(s)) avviso('La posizione precisa si era spenta da sola: l\'ho riaccesa', { azione: 'Spegni', fai: () => accendi(false), ms: 9000 });
 }
 async function accendi(si) {
   const a = app(); let s = statoPermessi() || (await guardaPermessi());
   if (si) {
     if (!s.esatta) { s = await a.chiedi('esatta'); if (!s.esatta) { avviso('Serve la posizione esatta: nella finestra di Android scegli «Esatta»', s.bloccato ? { azione: 'Impostazioni', fai: () => a.impostazioni(), ms: 12000 } : { ms: 6000 }); return; } }
-    if (!s.notifiche) await a.chiedi('notifiche').catch(() => {}); // senza si accende lo stesso, ma non si vede che è acceso
+    if (s.moto === false) { scriviLS('gev.moto-chiesto', true); await a.chiedi('moto').catch(() => {}); } if (!s.notifiche) await a.chiedi('notifiche').catch(() => {}); // senza si accende lo stesso, ma non si vede che è acceso
   }
   vuole(si); await a.preciso(si); s = await guardaPermessi(); avviso(si ? (va(s) ? 'Percorso preciso acceso' : 'Non sono riuscito ad accenderlo: riprova tra poco') : va(s) || (s && s.precisoVivo) ? 'Non sono riuscito a spegnerlo: riprova' : 'Percorso preciso spento: il GPS non lo uso più');
 }
@@ -38,7 +38,7 @@ export function interruttorePreciso() {
 export const livello = (s) => (va(s) ? 2 : s && s.diario ? 1 : 0);
 const LIVELLI = ['Spenta', 'Normale', 'Precisa'];
 const spiega = (s) => [() => dico('Non segno dove vai: niente viaggi, posti e percorsi automatici.'), () => dico('Un punto ogni venti minuti circa, senza accendere il GPS apposta. I viaggi si segnano da soli e la batteria quasi non se ne accorge.'),
-  () => dico('GPS, un punto ogni mezzo minuto mentre ti muovi: disegno le strade vere, ma consuma di più.') + ' ' + dico(resta(s))][livello(s)]();
+  () => dico('GPS mentre ti muovi, un punto ogni cinque o dieci secondi: disegno le strade vere, ma consuma di più.') + ' ' + dico(resta(s))][livello(s)]();
 async function metti(l) {
   const a = app(); let s = await guardaPermessi(); if (!s) return; const no = (t) => avviso(t, s.bloccato ? { azione: 'Impostazioni', fai: () => a.impostazioni(), ms: 12000 } : { ms: 6000 });
   if (l < 2) vuole(false);
