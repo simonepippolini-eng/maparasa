@@ -7,6 +7,7 @@ import { fontiQui, prendi } from './foto-aeree.js';
 import { atmosfera, NA, NE } from './atmosfera.js';
 import { meno, punto, croce, unita } from './vettori.js';
 import { Cinema } from './cinema.js';
+import { Ombre, OMBRA } from './ombre.js';
 import { BV, BF, figuraFoglie, pianta, disegnaAlberi } from './alberi.js';
 
 import { EV, EF, OV, OF, HV, HF, edificiVicini, costruisci, altezze } from './edifici.js';
@@ -49,6 +50,7 @@ precision highp float; precision highp sampler2DArray; precision highp usampler2
 ${ARIA}
 ${RUMORE}
 ${NUVOLE}
+${OMBRA}
 float strati(vec2 q) { return rum(q) * 0.5 + rum(q * 2.13 + 7.1) * 0.27 + rum(q * 4.31 + 3.7) * 0.15 + rum(q * 9.1 + 1.3) * 0.08; }
 float ce(ivec2 c) { return all(greaterThanEqual(c, ivec2(0))) && all(lessThan(c, ivec2(uGriglia.w))) && texelFetch(uIndice, c, 0).r > 0u ? 1.0 : 0.0; }
 void main() {
@@ -70,7 +72,7 @@ void main() {
   if (uManto.x > 0.0) { float l = dot(b, vec3(0.3, 0.55, 0.15)), sn = smoothstep(uManto.y - 170.0, uManto.y + 170.0, alt + (rum(vP.xy * 0.006) - 0.5) * 280.0 + (rum(vP.xy * 0.045) - 0.5) * 90.0) * (1.0 - smoothstep(0.24, 0.46, ripido + (rum(vP.xy * 0.03) - 0.5) * 0.14)) * mix(0.42, 1.0, smoothstep(0.03, 0.13, l)) * uManto.x; b = mix(b, vec3(0.80, 0.84, 0.90) * (0.86 + 0.30 * l), sn); }
   if (mare > 0.0) { b = mix(b, vec3(0.030, 0.085, 0.135) * (0.9 + 0.2 * rum(vP.xy / uStrato * 3.0)), mare); vec2 w = vec2(rum(vP.xy / uStrato * 21.0 + uT * 0.05), rum(vP.yx / uStrato * 21.0 + 4.0)) - 0.5; N = normalize(mix(N, vec3(w * 0.10, 1.0), mare)); }
   float accese = 0.0; if (uNotte * uCitta > 0.05 && ripido < 0.10) { float l = dot(b, vec3(0.3, 0.55, 0.15)), gr = 1.0 - smoothstep(0.10, 0.30, (max(b.r, max(b.g, b.b)) - min(b.r, min(b.g, b.b))) / max(l, 0.02)); vec2 g2 = vP.xy / 24.0, c2 = floor(g2); float h = fract(sin(dot(c2, vec2(12.9898, 78.233))) * 43758.5453), largo = max(fwidth(g2.x), fwidth(g2.y)), punto1 = 1.0 - smoothstep(0.06, 0.12 + largo, length(fract(g2) - 0.5)); accese = gr * smoothstep(0.04, 0.12, l) * mix(punto1 * step(0.55, h), 0.05, smoothstep(0.35, 1.2, largo)) * smoothstep(500.0, 1300.0, d) * uNotte * uCitta; }
-  float s = max(dot(N, uS), 0.0) * q.z * mix(0.30, 1.0, nuvole(vP)), c = q.w;
+  float om = mix(ombraSole(vP, vec3(0.0, 0.0, 0.5)), 1.0, mare), s = max(dot(N, uS), 0.0) * q.z * mix(0.30, 1.0, nuvole(vP)) * om, c = q.w * mix(0.86, 1.0, om);
   vec3 o = vec3(1.0, 0.68, 0.36) * accese * 1.1 + b * (uOmbra * c * (0.70 + 0.30 * N.z) + uLuce * s);
   if (mare > 0.0) { vec3 R = reflect(D, N); float f = 0.03 + 0.55 * pow(1.0 - max(dot(-D, N), 0.0), 4.0); o += (cielo(vec3(R.xy, abs(R.z))) * f * 0.8 + uLuce * pow(max(dot(R, uS), 0.0), 70.0) * 0.45 * s) * mare; }
   o += b * b * uLuce * 0.10 * c; // un po' di luce rimbalzata dai versanti
@@ -116,7 +118,7 @@ const PVF = `#version 300 es
 precision highp float; in vec2 vK; in float vA; uniform float uTipo; uniform vec4 uTinta; out vec4 col;
 void main() { float a = uTipo < 0.5 ? (1.0 - abs(vK.x)) * (1.0 - vK.y * vK.y) : 1.0 - smoothstep(uTipo < 1.5 ? 0.25 : 0.55, 1.0, length(vK)); a *= vA * uTinta.a; if (a < 0.004) discard; col = vec4(uTinta.rgb * a, a); }`;
 // Gli alberi: uno per uno, dove la foto dall'aereo mostra il bosco, col colore che hanno nella foto
-const BFF = BF({ ARIA, RUMORE, NUVOLE }); // forma e disegno stanno in alberi.js
+const BFF = BF({ ARIA, RUMORE, NUVOLE, OMBRA }); // forma e disegno stanno in alberi.js
 // Le nuvole viste da sopra, per chi vola: tanti veli uno sull'altro, ognuno un po' più stretto di quello sotto, così le cime sono tonde e i bordi si sfilacciano
 const NV = `#version 300 es
 precision highp float; layout(location=0) in vec2 p; uniform mat4 uM; uniform vec3 uC; uniform float uLargo, uZ; out vec3 vP; void main() { vP = vec3(uC.xy + p * uLargo, uZ); gl_Position = uM * vec4(vP, 1.0); }`;
@@ -156,7 +158,7 @@ function conti(D, conta, fatto, via) {
   if (!operaio) return terreno(D, conta, fatto, via); return new Promise((ok, no) => { const id = ++lavori; inCorso.set(id, { ok, no, conta, fatto, via, D, giro: setInterval(() => { if (!via()) return; operaio && operaio.postMessage({ id, fermo: true }); clearInterval(inCorso.get(id) && inCorso.get(id).giro); inCorso.delete(id); ok(null); }, 300) }); operaio.postMessage({ id, D }); });
 }
 const limiteDi = (ms, p) => Promise.race([p.catch((e) => { console.warn('edifici', e); return null; }), new Promise((ok) => { setTimeout(() => ok(null), ms); })]);
-const EFF = EF({ ARIA, RUMORE, NUVOLE });
+const EFF = EF({ ARIA, RUMORE, NUVOLE, OMBRA });
 // Un viaggio ha molte scene ma un motore solo: gli stessi programmi, la stessa tela. Ogni scena tiene il conto di quello che crea, e quando finisce lo butta senza toccare le altre
 const CREA = ['Texture', 'Buffer', 'VertexArray', 'Framebuffer', 'Renderbuffer'];
 function conConto(g, miei) { const o = {}; for (let p = g; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) { if (k in o || k === 'constructor' || k === 'canvas') continue; const d = Object.getOwnPropertyDescriptor(p, k); if (d.get) continue; o[k] = typeof d.value === 'function' ? d.value.bind(g) : d.value; } CREA.forEach((n) => { const f = o['create' + n]; o['create' + n] = () => { const x = f(); miei.push([n, x]); return x; }; }); return o; }
@@ -282,7 +284,7 @@ export class Rilievo {
     for (let k = 0; k < quanti * 9 && messi < quanti; k++) {
       const q = this.sorte() * tot; let a = 1, b = P.length - 1; while (a < b) { const m = (a + b) >> 1; if (s[m] < q) a = m + 1; else b = m; } const an = this.sorte() * 6.283, r = 10 + 640 * this.sorte() ** 0.8, x = P[a][0] + Math.cos(an) * r, y = P[a][1] + Math.sin(an) * r, i = Math.floor((x / L + 0.5) * n), j = Math.floor((0.5 - y / L) * n); if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) continue;
       const p = (j * n + i) * 4, R = dati[p], G = dati[p + 1], B = dati[p + 2], lu = R * 0.3 + G * 0.55 + B * 0.15; const w = (Math.floor((j / n) * M) * M + Math.floor((i / n) * M)) * 4, r1 = larghi[w] * wb[0], g1 = larghi[w + 1] * wb[1], b1 = larghi[w + 2] * wb[2], l1 = r1 * 0.3 + g1 * 0.55 + b1 * 0.15; if (!(g1 > r1 * 1.04 && g1 > b1 * 0.98 && l1 < 98 && l1 > 16 && lu < l1 * 1.15)) continue; const z = this.terra(x, y), pend = Math.hypot(this.terra(x + 8, y) - z, this.terra(x, y + 8) - z) / 8; if (pend > 1.1) continue; const quota = z / this.tira + this.z0; if (quota > verde + 120) continue;
-      if (P.some((w) => Math.abs(w[0] - x) < 7 && Math.abs(w[1] - y) < 7)) continue; const alt = (8 + 9 * this.sorte()) * (quota > verde - 250 ? 0.6 : 1) * Math.min(1.25, this.tira), c = 0.88 + 0.24 * this.sorte(); tipi[quota > 1050 || g1 < r1 * 1.10 ? 0 : 1].push(x, y, z - 0.6, alt, Math.min(255, r1 * c * wb[0]), Math.min(255, g1 * c), Math.min(255, b1 * c * 0.92), this.sorte() * 255); messi++;
+      if (P.some((w) => Math.abs(w[0] - x) < 7 && Math.abs(w[1] - y) < 7)) continue; const alt = (8 + 9 * this.sorte()) * (quota > verde - 250 ? 0.6 : 1) * Math.min(1.25, this.tira), c = 0.88 + 0.24 * this.sorte(); tipi[this.sorte() < (quota > 1050 || Math.abs(this.lat0) > 58 ? 0.85 : quota > 600 || Math.abs(this.lat0) > 50 ? 0.3 : 0.04) ? 0 : 1].push(x, y, z - 0.6, alt, Math.min(255, r1 * c * wb[0]), Math.min(255, g1 * c), Math.min(255, b1 * c * 0.92), this.sorte() * 255); messi++;
     }
     this.boschi = pianta(g, tipi); this.alberi = messi;
   }
@@ -298,7 +300,7 @@ export class Rilievo {
   }
   disegnaLuci(vista, C, H, F) { const { g } = this, u = this.pH.u; g.useProgram(this.pH.p); g.uniformMatrix4fv(u.uM, false, vista.m); g.uniform3fv(u.uC, C); g.uniform3fv(u.uR, vista.R); g.uniform3fv(u.uU, vista.U); g.uniform1f(u.uPx, (2 * vista.ty) / H); g.uniform1f(u.uForza, this.notte); g.uniform1f(u.uNebbia, F.nebbia); g.enable(g.BLEND); g.blendFuncSeparate(g.ONE, g.ONE, g.ZERO, g.ONE); g.depthMask(false); g.bindVertexArray(this.luci.va); g.drawElements(g.TRIANGLES, this.luci.n, g.UNSIGNED_INT, 0); g.depthMask(true); g.disable(g.BLEND); }
   disegnaCase(vista, C, cielo, lega, F, f) {
-    const { g } = this, l = this.lembi[1], x = this.case; let u = this.pO.u; g.useProgram(this.pO.p); g.uniformMatrix4fv(u.uM, false, vista.m); g.uniform3fv(u.uC, C); g.uniform1f(u.uForza, 0.42 * (1 - 0.85 * F.chiuso)); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); g.enable(g.STENCIL_TEST); g.stencilFunc(g.EQUAL, 0, 255); g.stencilOp(g.KEEP, g.KEEP, g.INCR); g.bindVertexArray(x.vo); g.drawElements(g.TRIANGLES, x.no, g.UNSIGNED_INT, 0); g.disable(g.STENCIL_TEST); g.clear(g.STENCIL_BUFFER_BIT); g.disable(g.BLEND); g.depthMask(true); // due ombre una sull'altra non fanno più buio
+    const { g } = this, l = this.lembi[1], x = this.case; let u = this.pO.u; g.useProgram(this.pO.p); g.uniformMatrix4fv(u.uM, false, vista.m); g.uniform3fv(u.uC, C); g.uniform1f(u.uForza, 0.42 * (1 - 0.85 * F.chiuso)); this.ombre.dai(u, lega); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); g.enable(g.STENCIL_TEST); g.stencilFunc(g.EQUAL, 0, 255); g.stencilOp(g.KEEP, g.KEEP, g.INCR); g.bindVertexArray(x.vo); g.drawElements(g.TRIANGLES, x.no, g.UNSIGNED_INT, 0); g.disable(g.STENCIL_TEST); g.clear(g.STENCIL_BUFFER_BIT); g.disable(g.BLEND); g.depthMask(true); // due ombre una sull'altra non fanno più buio
     u = this.pE.u; g.useProgram(this.pE.p); cielo(u); g.uniformMatrix4fv(u.uM, false, vista.m); g.uniform1f(u.uL, l.L); g.uniform1f(u.uTira, altezze(this)); g.uniform1f(u.uSera, this.sera || 0); g.uniform1f(u.uSud, this.lat0 > 34 && this.lat0 < 47.3 && this.lon0 > -10 && this.lon0 < 30 ? 1 : 0); g.uniform1f(u.uTaglio, f ? f.k : 0); g.uniform4f(u.uQui, ...(f ? f.p : [0, 0, 0]), f ? Math.min(90, f.s * 3) : 0); lega(1, g.TEXTURE_2D, l.norm); g.uniform1i(u.uNorm, 1); const fi = this.fini; g.uniform1i(u.uFoto, 0); g.uniform1i(u.uFini, 4); g.uniform1i(u.uIndice, 5); g.uniform1f(u.uHaFoto, l.foto ? 1 : 0); g.uniform3fv(u.uGuad, l.guad); g.uniform4fv(u.uGriglia, fi ? fi.q : [0, 0, 0, 0]); if (fi) { lega(4, g.TEXTURE_2D_ARRAY, fi.t); lega(5, g.TEXTURE_2D, fi.i); } lega(0, g.TEXTURE_2D, l.foto || l.norm); g.bindVertexArray(x.va); g.drawElements(g.TRIANGLES, x.n, g.UNSIGNED_INT, 0);
   }
   // La traccia da disegnare: punti [x, y, z] nelle misure della scena e, per ognuno, a che frazione di strada è
@@ -309,13 +311,14 @@ export class Rilievo {
   // C: dov'è la camera; T: cosa guarda; u: quanta strada è già fatta; tutto: quanto si vede il resto della traccia; tempo: che tempo fa (tempo-allora.js)
   disegna(C, T, { u = 1, tutto = 1, spesso = 13, t = 0, tempo = null, quota = null, chi = null, prima = null } = {}) {
     const { g, colori: c } = this, W = this.canvas.width, H = this.canvas.height, dist = Math.hypot(...meno(C, T)), vista = guarda(C, T, W, H, limita(dist * 0.02, 4, this.ampia ? 4000 : 200), this.L2 * 1.6), F = this.fa(tempo, quota == null ? this.z0 : quota), lega = (n, dove, tx1) => { g.activeTexture(g.TEXTURE0 + n); g.bindTexture(dove, tx1); };
-    let FF = F; const cielo = (q, C1 = C) => { lega(2, g.TEXTURE_2D, this.caso); lega(3, g.TEXTURE_2D, this.cielo); g.uniform1i(q.uCaso, 2); g.uniform1i(q.uCielo, 3); g.uniform3fv(q.uC, C1); g.uniform3fv(q.uS, this.S); g.uniform3fv(q.uCaldo, c.caldo); g.uniform3fv(q.uGrigio, c.grigio); g.uniform1f(q.uChiuso, FF.chiuso); g.uniform1f(q.uCop, F.cop); g.uniform1f(q.uT, t); g.uniform1f(q.uNuv, this.nuv); g.uniform2fv(q.uVento, F.vento); g.uniform1f(q.uNebbia, F.nebbia); g.uniform3fv(q.uLuce, FF.luce); g.uniform3fv(q.uOmbra, FF.ombra); g.uniform2fv(q.uManto, F.manto); g.uniform1f(q.uZ0, this.z0); g.uniform1f(q.uEspo, this.espo); g.uniform1f(q.uNotte, this.notte || 0); g.uniform1f(q.uCitta, this.case && !this.ampia ? Math.min(1, this.case.quanti / 500) : 0); g.uniform1f(q.uStrato, this.ampia ? this.L1 * 0.035 : 0); }; // l'aria sta in basso: da molto in alto se ne attraversa poca
+    if (!this.ombre) this.ombre = new Ombre(g, this.prog, this.ampia || !(this.case || this.boschi.length) ? 1 : piccolo() ? 1024 : 2048); this.ombre.aggiorna(T, this.S, this.case, this.boschi);
+    let FF = F; const cielo = (q, C1 = C) => { lega(2, g.TEXTURE_2D, this.caso); lega(3, g.TEXTURE_2D, this.cielo); g.uniform1i(q.uCaso, 2); g.uniform1i(q.uCielo, 3); g.uniform3fv(q.uC, C1); g.uniform3fv(q.uS, this.S); g.uniform3fv(q.uCaldo, c.caldo); g.uniform3fv(q.uGrigio, c.grigio); g.uniform1f(q.uChiuso, FF.chiuso); g.uniform1f(q.uCop, F.cop); g.uniform1f(q.uT, t); g.uniform1f(q.uNuv, this.nuv); g.uniform2fv(q.uVento, F.vento); g.uniform1f(q.uNebbia, F.nebbia); g.uniform3fv(q.uLuce, FF.luce); g.uniform3fv(q.uOmbra, FF.ombra); g.uniform2fv(q.uManto, F.manto); g.uniform1f(q.uZ0, this.z0); g.uniform1f(q.uEspo, this.espo); g.uniform1f(q.uNotte, this.notte || 0); g.uniform1f(q.uCitta, this.case && !this.ampia ? Math.min(1, this.case.quanti / 500) : 0); g.uniform1f(q.uStrato, this.ampia ? this.L1 * 0.035 : 0); this.ombre.dai(q, lega); }; // l'aria sta in basso: da molto in alto se ne attraversa poca
     const f = chi && this.figura ? chi(vista) : null; if (f && this.figura.specchia) this.ambiente(this.figura.specchia(f), t, cielo, lega);
-    this.base = this.cinema.inizio(W, H); g.viewport(0, 0, W, H); g.disable(g.BLEND); g.depthMask(true); g.clearColor(...c.grigio, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT); g.disable(g.CULL_FACE);
+    this.cinema.conAngoli = !this.ampia && !!(this.case || this.boschi.length); this.base = this.cinema.inizio(W, H); g.viewport(0, 0, W, H); g.disable(g.BLEND); g.depthMask(true); g.clearColor(...c.grigio, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT); g.disable(g.CULL_FACE);
     g.disable(g.DEPTH_TEST); g.useProgram(this.pC.p); cielo(this.pC.u); g.uniform3fv(this.pC.u.uR, vista.R); g.uniform3fv(this.pC.u.uU, vista.U); g.uniform3fv(this.pC.u.uF, vista.F); g.uniform2f(this.pC.u.uCampo, vista.tx, vista.ty); g.bindVertexArray(this.vC); g.drawArrays(g.TRIANGLES, 0, 3);
     const q = this.pT.u; g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.useProgram(this.pT.p); cielo(q); g.uniformMatrix4fv(q.uM, false, vista.m); this.terreno(lega);
     if (this.case) this.disegnaCase(vista, C, cielo, lega, F, f);
-    if (this.boschi.length) { const b = this.pB.u, l = this.lembi[1]; g.useProgram(this.pB.p); cielo(b); g.uniformMatrix4fv(b.uM, false, vista.m); g.uniform1f(b.uL, l.L); lega(1, g.TEXTURE_2D, l.norm); g.uniform1i(b.uNorm, 1); lega(4, g.TEXTURE_2D, this.foglie); g.uniform1i(b.uFoglie, 4); g.uniform1f(b.uSoffio, t); const morbidi = !!this.base && this.livello < 2; g.uniform1f(b.uMorbidi, morbidi ? 1 : 0); if (morbidi) { g.enable(g.SAMPLE_ALPHA_TO_COVERAGE); g.colorMask(true, true, true, false); } disegnaAlberi(g, this.boschi, C, vista.F, [460, 340, 220, 120][this.livello] || 120); if (morbidi) { g.disable(g.SAMPLE_ALPHA_TO_COVERAGE); g.colorMask(true, true, true, true); } }
+    if (this.boschi.length) { const b = this.pB.u, l = this.lembi[1]; g.useProgram(this.pB.p); cielo(b); g.uniformMatrix4fv(b.uM, false, vista.m); g.uniform1f(b.uL, l.L); lega(1, g.TEXTURE_2D, l.norm); g.uniform1i(b.uNorm, 1); lega(4, g.TEXTURE_2D, this.foglie); g.uniform1i(b.uFoglie, 4); g.uniform1f(b.uSoffio, t); const morbidi = !!this.base && this.livello < 2; g.uniform1f(b.uMorbidi, morbidi ? 1 : 0); if (morbidi) { g.enable(g.SAMPLE_ALPHA_TO_COVERAGE); g.colorMask(true, true, true, false); } disegnaAlberi(g, this.boschi, C, vista.F, [[130, 430], [90, 330], [50, 220], [0, 140]][this.livello] || [0, 140]); if (morbidi) { g.disable(g.SAMPLE_ALPHA_TO_COVERAGE); g.colorMask(true, true, true, true); } }
     if (this.luci) this.disegnaLuci(vista, C, H, F);
     this.raggi(C, vista, W, H, t, F); if (this.aerea) this.nuvole(vista, C, cielo);
     if (this.linea) { const p = this.pL.u; g.useProgram(this.pL.p); g.uniformMatrix4fv(p.uM, false, vista.m); g.uniform3fv(p.uC, C); g.uniform2f(p.uV, W / 2, H / 2); g.uniform1f(p.uW, (spesso * W) / 1080 * 2); g.uniform1f(p.uU, u); g.uniform1f(p.uTutto, tutto); g.uniform3f(p.uCol, 1.0, 0.45, 0.12); g.uniform3f(p.uCuore, 1.0, 0.93, 0.72); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); g.bindVertexArray(this.linea.va);
@@ -350,5 +353,5 @@ export class Rilievo {
   }
   // Fra la camera e quel punto c'è una montagna in mezzo?
   libero(C, p) { for (let i = 1; i < 48; i++) { const u = i / 48, x = p[0] + (C[0] - p[0]) * u, y = p[1] + (C[1] - p[1]) * u, z = p[2] + (C[2] - p[2]) * u; if (this.terra(x, y) > z + 4) return false; } return true; }
-  chiudi() { this.chiuso = true; if (this.motore) { const { g } = this; this.miei.forEach(([n, x]) => g['delete' + n](x)); this.miei.length = 0; this.lembi = []; this.boschi = []; this.A = this.B = null; return; } const e = this.g.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); this.lembi = []; this.A = this.B = null; }
+  chiudi() { this.chiuso = true; if (this.motore) { const { g } = this; this.miei.forEach(([n, x]) => g['delete' + n](x)); this.miei.length = 0; this.lembi = []; this.boschi = []; this.ombre = null; this.A = this.B = null; return; } const e = this.g.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); this.lembi = []; this.A = this.B = null; }
 }
