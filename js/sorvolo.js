@@ -18,7 +18,7 @@ import * as musica from './musica.js';
 
 const W = 1080, H = 1920, HZ = 30, INIZIO = 3.6, liscio = (v) => { v = limita(v, 0, 1); return v * v * (3 - 2 * v); }, e3 = (v) => 1 - (1 - limita(v, 0, 1)) ** 3, uno = (v) => (v < 100 ? v.toLocaleString(LOC, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) : quanti(v));
 const orario = (m) => `${Math.floor((((m % 1440) + 1440) % 1440) / 60)}:${String(Math.floor((((m % 1440) + 1440) % 1440) % 60)).padStart(2, '0')}`, durata1 = (m) => `${Math.floor(Math.round(m) / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
-export const siPuo3D = (t) => !!t && t.m !== 'metro' && t.punti.length > (t.m === 'aereo' ? 1 : t.km > 5 && t.m !== 'piedi' ? 3 : 7) && t.km >= 0.5 && t.km <= (t.m === 'piedi' || t.m === 'bici' ? 200 : t.m === 'aereo' ? 20000 : 4000);
+export const siPuo3D = (t) => !!t && t.m !== 'metro' && t.punti.length > 1 && t.km >= 0.3 && t.km <= (t.m === 'piedi' || t.m === 'bici' ? 200 : t.m === 'aereo' ? 20000 : 4000);
 export const chiSiMuove = (m) => (MISURE[m] ? m : 'auto');
 // Una media pesata lungo una fila di valori: la campana è larga s passi
 function sfuma(l, s) { const r = Math.ceil(s * 2.5), p = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * s * s))), n = l.length; return Array.from({ length: n }, (_, i) => { let a = 0, w = 0; for (let k = -r; k <= r; k++) { const j = i + k; if (j < 0 || j >= n) continue; a += l[j] * p[k + r]; w += p[k + r]; } return a / w; }); }
@@ -156,7 +156,7 @@ export function scena3d(D) {
   }
   const prepara = async (passo, via) => { const mt = D.meteo !== undefined ? Promise.resolve(D.meteo) : tempoAllora(...D.punti[Math.floor(D.punti.length / 2)], D.g).catch(() => null);
     // fra due punti lontani si segue la strada vera, non la linea dritta
-    if (!['piedi', 'bici', 'aereo', 'nave', 'metro'].includes(D.m) && !nudo && D.segui !== false) { const v1 = await Promise.race([segui(D.punti, D.m).catch((e) => { console.warn('strada', e); return null; }), new Promise((ok) => { setTimeout(() => ok(null), 12000); })]); if (via()) return; if (v1) punti1 = v1; }
+    if (!['aereo', 'nave', 'metro'].includes(D.m) && !nudo && D.segui !== false) { const v1 = await Promise.race([segui(D.punti, D.m).catch((e) => { console.warn('strada', e); return null; }), new Promise((ok) => { setTimeout(() => ok(null), 12000); })]); if (via()) return; if (v1) punti1 = v1; }
     await ril.prepara({ punti: punti1, leggera: !!D.catena, vista: VISTA, aerea: vola, panorama: !!D.riepilogo, quando: Date.parse(`${D.g}T00:00:00`) + (D.o + D.min * 0.5) * 6e4 }, passo, via); if (via()) return; meteo = await mt; if (via()) return; const respira = () => new Promise((ok) => { setTimeout(ok); }); await respira(); percorso(); await respira(); if (via()) return; regia(); await respira(); if (via()) return;
     if (nudo) { /* nessuno: è la camera che si sposta */ } else if (!['piedi', 'auto', 'bici'].includes(tipo)) ril.figura = new Mezzo(ril, tipo);
     else { const suolo = D.fondo !== undefined ? D.fondo : ril.ampia ? null : await Promise.race([fondoDi(punti1.length > 1 ? passiUguali(D.senzaCasa ? punti1 : lontanoDaCasa(punti1), 640) : punti1, D.m !== 'piedi').catch(() => null), new Promise((ok) => { setTimeout(() => ok(null), 9000); })]); if (via()) return; fondo = suolo; const m = meteo ? meteo.al((D.o || 720) + (D.min || 0) * 0.5) : null; ril.figura = new Figura(ril, tipo, { trek: !!D.trek, gradi: m ? m.t - (lungo(Q, 0.5) - meteo.z) * 0.0065 : 15 }); } if (!D.catena || !D.entra) { await respira(); disegna(cx, 0); } };
