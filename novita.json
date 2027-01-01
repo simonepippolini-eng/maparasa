@@ -1,5 +1,17 @@
 [
   {
+    "v": "3.11",
+    "data": "2027-01-01",
+    "it": [
+      "App Android 29: il percorso preciso è rifatto da capo. Da fermo il GPS è spento e lo svegliano il movimento e i passi; mentre ti muovi segna un punto ogni 5 o 10 secondi e lo mette sulla strada vera.",
+      "Le uscite corte adesso si vedono. Se invece cammini sempre nello stesso posto, come al lavoro, i passi contano ma non diventano spostamenti e non entrano nei viaggi."
+    ],
+    "en": [
+      "Android app 29: precise routes have been rebuilt from scratch. When you're still the GPS is off, and movement and steps wake it up; while you move it takes a point every 5 or 10 seconds and puts it on the real road.",
+      "Short outings now show up. If you keep walking around the same place, like at work, the steps count but they don't become journeys and don't go into your trips."
+    ]
+  },
+  {
     "v": "3.10",
     "data": "2027-01-01",
     "it": [

@@ -1243,6 +1243,7 @@ export const EN = {
   'GPS mentre ti muovi, un punto ogni cinque o dieci secondi: disegno le strade vere, ma consuma di più.': 'GPS while you move, a point every five or ten seconds: I draw the real roads, but it uses more battery.',
   'I passi del telefono mi dicono quando cammini davvero: il percorso viene più preciso e consuma meno': 'Your phone\'s step counter tells me when you\'re really walking: the route gets more precise and uses less battery',
   'Usali': 'Use them',
+  ', {0} km a piedi lì': ', {0} km on foot there',
   'Spunta quello che vuoi: la mappa si riempie da sola con viaggi, percorsi, passi e dislivello. Quando tocchi «Avanti», Android te li chiede uno alla volta. Quello che raccolgo resta sul telefono e nel tuo Drive.': 'Tick what you want: the map fills itself with trips, routes, steps and elevation. When you tap “Next”, Android asks you for them one at a time. What I collect stays on your phone and in your Drive.',
   'Ho tutto quello che mi serve. Quello che raccolgo resta sul telefono e nel tuo Drive.': 'I have everything I need. What I collect stays on your phone and in your Drive.',
   'Spunta tutto': 'Tick all',

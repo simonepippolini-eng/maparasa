@@ -56,16 +56,23 @@ export function daTraccia(T) {
 const insieme = (a, b, l) => l.reduce((s, [x, y]) => s + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
 // vicino: { visite, tratte } dal diario rado. Dove c'è la traccia vale lei; treni, metro, navi e aerei restano quelli riconosciuti prima, ma con la strada vera.
 // mezzi: (punti con l'ora) → [{ a, b, m }], chi sa distinguere un treno da un'auto
-export function conTraccia(vicino, T, { mezzi = null, andamento = null, alleggerisci = (x) => x } = {}) {
-  if (!T.length) return vicino; const { tratte, coperto } = daTraccia(T); if (!coperto.length) return vicino; const off = (t) => -new Date(t).getTimezoneOffset(), tenute = [], occupato = [];
+// Al lavoro, in fiera, in ospedale si cammina tutto il giorno senza andare da nessuna parte. Quei passi contano, ma non sono spostamenti: niente strada sulla mappa, niente pezzi nella giornata, niente nei viaggi.
+// Vale dove si resta a lungo (tre ore quel giorno) o dove si torna spesso (quattro giorni nelle ultime settimane), finché non ci si allontana di quattrocento metri. A casa no: lì un'uscita corta è un'uscita.
+const LI = 0.4, ORA = 36e5;
+export function sulPosto(P, visite, casa = null) {
+  const a = P[0], off = -new Date(a.t).getTimezoneOffset() * 6e4, g = (t) => Math.floor((t + off) / 864e5), qui = visite.filter((v) => distanzaKm(v.p, a.p) < LI); if (!qui.length) return false; const v = qui.reduce((m, z) => (z.b - z.a > m.b - m.a ? z : m)); if (casa && distanzaKm(casa, v.p) < 0.35) return false;
+  const oggi = g(a.t), da = oggi * 864e5 - off, ore = qui.reduce((s, z) => s + Math.max(0, Math.min(z.b, da + 864e5) - Math.max(z.a, da)), 0) / ORA, giorni = new Set(qui.filter((z) => z.b - z.a >= ORA).flatMap((z) => [g(z.a), g(z.b)])).size; return (ore >= 3 || giorni >= 4) && P.every((q) => distanzaKm(v.p, q.p) < LI);
+}
+export function conTraccia(vicino, T, { mezzi = null, andamento = null, alleggerisci = (x) => x, casa = null } = {}) {
+  if (!T.length) return vicino; const { tratte, coperto } = daTraccia(T); if (!coperto.length) return vicino; const off = (t) => -new Date(t).getTimezoneOffset(), tenute = [], occupato = [], posto = [];
   vicino.tratte.forEach((q) => {
     const quanto = insieme(q.a, q.b, coperto) / Math.max(1, q.b - q.a); if (!['treno', 'metro', 'tram', 'nave', 'aereo'].includes(q.m)) { if (quanto < 0.5) tenute.push(q); return; }
     occupato.push([q.a, q.b]); if (q.m !== 'aereo' && quanto > 0.6) { const P = T.filter((z) => z.t >= q.a && z.t <= q.b && z.pr <= 60); if (P.length > 20) { const L = liscia(P).filter((z) => !z.via).map((z) => z.p); tenute.push({ ...q, via: alleggerisci(L, q.m), fitta: 1 }); return; } } tenute.push(q);
   });
   tratte.forEach(({ m, P }) => {
-    const a = P[0].t, b = P[P.length - 1].t; if (insieme(a, b, occupato) > (b - a) * 0.5) return; const metti = (m1, Q) => { if (Q.length < 2) return; const pt = alleggerisci(Q.map((q) => q.p), m1); tenute.push({ m: m1, a: Q[0].t, b: Q[Q.length - 1].t, da: pt[0], al: pt[pt.length - 1], via: pt.slice(1, -1), km: lungo(Q) / 1e3, off: off(Q[0].t), fitta: 1, x: andamento ? andamento(Q, m1) : undefined }); };
+    const a = P[0].t, b = P[P.length - 1].t; if (insieme(a, b, occupato) > (b - a) * 0.5) return; if (sulPosto(P, vicino.visite, casa)) { if (m === 'piedi') posto.push({ a, b, km: lungo(P) / 1e3, n: P.reduce((s, q) => s + (q.n || 0), 0), off: off(a) }); return; } const metti = (m1, Q) => { if (Q.length < 2) return; const pt = alleggerisci(Q.map((q) => q.p), m1); tenute.push({ m: m1, a: Q[0].t, b: Q[Q.length - 1].t, da: pt[0], al: pt[pt.length - 1], via: pt.slice(1, -1), km: lungo(Q) / 1e3, off: off(Q[0].t), fitta: 1, x: andamento ? andamento(Q, m1) : undefined }); };
     if (m === 'piedi') metti('piedi', P); else (mezzi ? mezzi(P) : [{ a: 0, b: P.length - 1, m: 'auto' }]).forEach((c) => metti(c.m, P.slice(c.a, c.b + 1)));
   });
   tenute.sort((x, y) => x.a - y.a); const mosse = tenute.filter((q) => q.fitta).map((q) => [q.a, q.b]); // una sosta con in mezzo una camminata sono due soste
-  const visite = vicino.visite.flatMap((v) => mosse.reduce((o, [a, b]) => o.flatMap((z) => (b <= z.a || a >= z.b ? [z] : [{ ...z, b: a }, { ...z, a: b }].filter((x) => x.b - x.a >= 5 * MIN))), [v])); return { visite, tratte: tenute };
+  const visite = vicino.visite.flatMap((v) => mosse.reduce((o, [a, b]) => o.flatMap((z) => (b <= z.a || a >= z.b ? [z] : [{ ...z, b: a }, { ...z, a: b }].filter((x) => x.b - x.a >= 5 * MIN))), [v])); return { visite, tratte: tenute, posto };
 }

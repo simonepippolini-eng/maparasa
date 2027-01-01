@@ -6,7 +6,7 @@ import { icona } from './icone.js';
 import { dati, dateViaggio, viaggioVero, nelViaggio, giornoIntero, orario, quotaDi } from './dati.js';
 import { distanzaKm, paeseDi } from './geo.js';
 import { MEZZI, decodifica } from './mosse.js';
-import { percorsoDi, tratteDelGiorno } from './percorsi.js';
+import { percorsoDi, tratteDelGiorno, camminatoLi } from './percorsi.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { mappina, TINTE } from './mappina.js';
 import { quanti, passiDi, salitaDi, salitaStimata, kmPiedi, kmStimati } from './passi.js';
@@ -21,7 +21,7 @@ const aPiedi = (m) => m === 'piedi', cache = new Map(); // giorno → racconto
 const viaggiDel = (g) => dati.viaggi.filter((w) => { const d = dateViaggio(w); return viaggioVero(w) && d.dal && d.dal <= g && (d.al || d.dal) >= g; }).sort((a, b) => Date.parse(dateViaggio(a).al) - Date.parse(dateViaggio(a).dal) - Date.parse(dateViaggio(b).al) + Date.parse(dateViaggio(b).dal));
 // Tutto quello che si sa di un giorno: { g, l tratte, soste, luoghi in ordine, km per mezzo, circa }. Se manca il percorso vero si usano le tratte del viaggio.
 export async function racconta(g, v = null) {
-  v = v || viaggiDel(g)[0] || null; const sue = v ? (v.mosse || []).filter((q) => q.g === g) : [], p = await percorsoDi(g).catch(() => null), firma = JSON.stringify([p && [p.r, p.u, p.d, p.t, p.s.map((q) => [q[0], q[1], q[3]]), (p.w || []).map((a) => [a.id, a.i, a.via])], sue.map((q) => [q.m, q.km])]), c = cache.get(g); if (c && c.firma === firma) return c;
+  v = v || viaggiDel(g)[0] || null; const sue = v ? (v.mosse || []).filter((q) => q.g === g) : [], p = await percorsoDi(g).catch(() => null), firma = JSON.stringify([p && [p.r, p.u, p.d, p.t, p.l, p.s.map((q) => [q[0], q[1], q[3]]), (p.w || []).map((a) => [a.id, a.i, a.via])], sue.map((q) => [q.m, q.km])]), c = cache.get(g); if (c && c.firma === firma) return c;
   await caricaLuoghi(); let l = p ? tratteDelGiorno(p).filter((t) => t.punti.length > 1) : [], circa = false;
   if (!(p && p.u)) l = l.reduce((o, t) => { const u = o[o.length - 1]; if (u && u.m === 'piedi' && t.m === 'piedi' && !u.w && !t.w && t.o - u.o - u.min < 4 && distanzaKm(u.punti[u.punti.length - 1], t.punti[0]) < 0.4) o[o.length - 1] = { ...u, min: t.o + t.min - u.o, km: Math.round((u.km + t.km) * 10) / 10, punti: [...u.punti, ...t.punti], x: u.x && t.x ? { v: [...u.x.v, ...t.x.v] } : u.x || t.x }; else o.push(t); return o; }, []); // tre passeggiate di fila sono una sola
   l.forEach((t) => { if (t.m !== 'altro') return; const q = sue.find((x) => x.m !== 'altro' && Math.abs(x.km - t.km) < Math.max(0.3, t.km * 0.02)); if (q) t.m = q.m; }); // il mezzo già detto nel viaggio vale anche qui
@@ -71,8 +71,8 @@ export function apriGiorno(g, { v = null, giorni = null } = {}) {
   }
   // I passi li conta il telefono, la strada la vede chi segna i punti: se non tornano si dice perché
   function numeri() {
-    const R = vede(), n = Math.round(passiDi(g) * quota()), su = Math.round(salitaDi(g) * quota()), km = R ? R.km : {}, kp = Math.max(kmPiedi(g) * quota(), km.piedi || 0), mezzi = Object.entries(km).filter(([m]) => !aPiedi(m)), tot = mezzi.reduce((s, [, k]) => s + k, 0), m1 = (ico, b, t, nota) => h('div', icona(ico, 20), h('b', b), h('span', t, nota ? h('small', nota) : null)), vista = km.piedi || 0;
-    return h('div', h('div.misure.ferme', n ? m1('scarpa', quanti(n), 'Passi') : null, kp >= 0.1 ? m1('piedi', `${uno(kp)} km`, 'A piedi', kmStimati(g) && kmPiedi(g) * quota() > (km.piedi || 0) ? 'dai passi' : '') : null, tot >= 0.5 ? h('div', segnoMezzo(mezzi.sort((a, b) => b[1] - a[1])[0][0]), h('b', `${uno(tot)} km`), h('span', 'Sui mezzi')) : null, su ? m1('salita', `${quanti(su)} m`, 'Dislivello', salitaStimata(g) ? 'stimato' : '') : null),
+    const R = vede(), n = Math.round(passiDi(g) * quota()), su = Math.round(salitaDi(g) * quota()), km = R ? R.km : {}, vista = (km.piedi || 0) + (R ? R.soste.reduce((s, q) => s + camminatoLi(R.p, q.da, q.al), 0) : 0), kp = Math.max(kmPiedi(g) * quota(), vista), mezzi = Object.entries(km).filter(([m]) => !aPiedi(m)), tot = mezzi.reduce((s, [, k]) => s + k, 0), m1 = (ico, b, t, nota) => h('div', icona(ico, 20), h('b', b), h('span', t, nota ? h('small', nota) : null));
+    return h('div', h('div.misure.ferme', n ? m1('scarpa', quanti(n), 'Passi') : null, kp >= 0.1 ? m1('piedi', `${uno(kp)} km`, 'A piedi', kmStimati(g) && kmPiedi(g) * quota() > vista ? 'dai passi' : '') : null, tot >= 0.5 ? h('div', segnoMezzo(mezzi.sort((a, b) => b[1] - a[1])[0][0]), h('b', `${uno(tot)} km`), h('span', 'Sui mezzi')) : null, su ? m1('salita', `${quanti(su)} m`, 'Dislivello', salitaStimata(g) ? 'stimato' : '') : null),
       R && R.l.length && kp > 2 && kp > vista * 1.5 ? h('p.piccolo-testo', { style: 'margin-top:10px' }, vista < 0.3 ? tx`I ${uno(kp)} km a piedi li so dai passi: la strada non è stata registrata.` : tx`Sulla mappa vedi ${uno(vista)} dei ${uno(kp)} km a piedi: i punti erano radi, uno ogni 5-15 minuti, e gli angoli si perdono. Con la posizione «Precisa» accesa si vede ogni strada.`) : null);
   }
   // Rivedere la giornata: un dito sull'ora, o il pulsante che la fa scorrere da sola
@@ -91,7 +91,7 @@ export function apriGiorno(g, { v = null, giorni = null } = {}) {
   }
   function fila() {
     const R = vede(), righe = [...R.l.map((t) => ({ o: t.o, t, i: r.l.indexOf(t) })), ...R.soste.map((q) => ({ o: q.da, q }))].sort((x, y) => x.o - y.o || (x.q ? -1 : 1));
-    return h('ol.fila-giorno', righe.map(({ t, i, q }, k) => (q ? h('li.sosta', h('b', q.n || dico('Una sosta')), h('span', q.da <= 5 && q.al >= 1435 ? dico('tutto il giorno') : q.da <= 5 ? tx`fino alle ${ora(q.al)}` : q.al >= 1435 || (g === oggi() && k === righe.length - 1) ? tx`dalle ${ora(q.da)}` : `${ora(q.da)} – ${ora(q.al)}`))
+    return h('ol.fila-giorno', righe.map(({ t, i, q }, k) => (q ? h('li.sosta', h('b', q.n || dico('Una sosta')), h('span', q.da <= 5 && q.al >= 1435 ? dico('tutto il giorno') : q.da <= 5 ? tx`fino alle ${ora(q.al)}` : q.al >= 1435 || (g === oggi() && k === righe.length - 1) ? tx`dalle ${ora(q.da)}` : `${ora(q.da)} – ${ora(q.al)}`, camminatoLi(R.p, q.da, q.al) >= 0.1 ? tx`, ${uno(camminatoLi(R.p, q.da, q.al))} km a piedi lì` : ''))
       : h('li.pezzo', { style: `--c:${TINTE[t.m] || TINTE.altro}` }, h('button.testa-pezzo', { type: 'button', onclick: () => apri(t) },
         h('span.segno', eTrek(g, t) ? icona('vetta') : segnoMezzo(t.m)), h('span.testi', h('b', dico(eTrek(g, t) ? 'Trekking' : t.m === 'altro' ? 'Spostamento' : MEZZI[t.m]), h('em', `${uno(t.km)} km`)), h('small', [t.circa || (t.w && t.w.circa === 2) ? '' : `${ora(t.o)} – ${ora(t.o + t.min)}`, detta(t) || dura(t.min)].filter(Boolean).join(', '))), icona('avanti', 18)), domanda(t, i)))));
   }

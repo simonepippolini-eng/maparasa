@@ -115,9 +115,10 @@ export async function usciteDi({ visite, tratte }) {
   });
 }
 // Il percorso di ogni giorno, da rivedere sulla mappa: { giorno: { s: [[mezzo, minuto di partenza, minuti, km, tracciato]], f: [[lat, lon, dal minuto, al minuto]] } }
-export function percorsiDi({ visite, tratte }) {
+export function percorsiDi({ visite, tratte, posto = [] }) {
   const o = {}; tratte.forEach((q) => { const { g, o: m } = locale(q.a, q.off), pt = q.m === 'aereo' && !q.vera ? [q.da, q.al] : pulisciVia([q.da, ...q.via, q.al]), km = q.km || lunghezza(pt); if (km < 0.05 || (q.m === 'altro' && km < 0.3)) return; (o[g] = o[g] || { s: [], f: [] }).s.push([q.m, m, Math.round((q.b - q.a) / 6e4), Math.round(km * 10) / 10, codifica(snellisci(pt, q.m === 'piedi' || q.m === 'bici' ? 0.00004 : Math.min(0.0004, 0.00005 + km * 7e-7)), true), ...(q.x ? [q.x] : [])]); });
   visite.forEach((v) => { if (v.b - v.a < 6e5) return; const A = v.a + v.off * 6e4, B = v.b + v.off * 6e4; for (let d = Math.floor(A / G), n = 0; d * G < B && n < 400; d++, n++) { const q = o[new Date(d * G).toISOString().slice(0, 10)]; if (!q) continue; const a = Math.max(0, Math.round((A - d * G) / 6e4)), b = Math.min(1440, Math.round((B - d * G) / 6e4)), u = q.f[q.f.length - 1]; if (b - a < 10 || (u && a < u[3] - 5 && b <= u[3])) continue; q.f.push([Math.round(v.p[1] * 1e4) / 1e4, Math.round(v.p[0] * 1e4) / 1e4, a, b]); } });
+  posto.forEach((v) => { const { g, o: m } = locale(v.a, v.off), q = o[g]; if (q) (q.l = q.l || []).push([m, Math.max(1, Math.round((v.b - v.a) / 6e4)), Math.round(v.km * 100) / 100, v.n]); }); // camminato sul posto: minuto, durata, km, passi
   return o;
 }
 // Km a piedi e in bici, giorno per giorno: { giorno: [piedi, bici] }

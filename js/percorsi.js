@@ -10,32 +10,36 @@ const conDb = async (modo, fn) => { const d = await apriDb(); return new Promise
 const anni = new Map(); // anno → { g: { giorno: { s, f, d? } }, sporco }
 const ANNO = /^\d{4}$/, GIORNO = /^\d{4}-\d\d-\d\d$/;
 const buona = (q) => Array.isArray(q) && typeof q[0] === 'string' && isFinite(q[1]) && isFinite(q[2]) && isFinite(q[3]) && typeof q[4] === 'string';
-function pulisci(o) { const g = {}; for (const [k, v] of Object.entries((o && o.g) || {})) if (GIORNO.test(k) && v && Array.isArray(v.s)) g[k] = { s: v.s.filter(buona), f: (Array.isArray(v.f) ? v.f : []).filter((q) => Array.isArray(q) && q.length === 4 && q.every(isFinite)), ...(v.d ? { d: 1 } : {}), ...(v.t >= 0 && v.t < 1440 ? { t: +v.t } : {}), ...(v.r > 0 ? { r: +v.r } : {}), ...(v.u ? { u: +v.u } : {}), ...(Array.isArray(v.w) && v.w.length ? { w: v.w.filter((a) => a && a.id && isFinite(a.o) && isFinite(a.min) && a.x).slice(0, 12) } : {}) }; return { g, sporco: !!(o && o.sporco) }; }
+function pulisci(o) { const g = {}; for (const [k, v] of Object.entries((o && o.g) || {})) if (GIORNO.test(k) && v && Array.isArray(v.s)) g[k] = { s: v.s.filter(buona), f: (Array.isArray(v.f) ? v.f : []).filter((q) => Array.isArray(q) && q.length === 4 && q.every(isFinite)), ...(v.d ? { d: 1 } : {}), ...(v.t >= 0 && v.t < 1440 ? { t: +v.t } : {}), ...(v.r > 0 ? { r: +v.r } : {}), ...(typeof v.k === 'string' && /^[a-z0-9]{1,10}\.[a-z0-9]{1,12}$/.test(v.k) ? { k: v.k } : {}), ...(Array.isArray(v.l) && v.l.length ? { l: v.l.filter((q) => Array.isArray(q) && q.length === 4 && q.every(isFinite)) } : {}), ...(v.u ? { u: +v.u } : {}), ...(Array.isArray(v.w) && v.w.length ? { w: v.w.filter((a) => a && a.id && isFinite(a.o) && isFinite(a.min) && a.x).slice(0, 12) } : {}) }; return { g, sporco: !!(o && o.sporco) }; }
 async function leggi(a) { if (!anni.has(a)) anni.set(a, pulisci(await conDb('readonly', (s) => s.get(a)).catch(() => null))); return anni.get(a); }
 const scrivi = (a) => conDb('readwrite', (s) => s.put(anni.get(a), a)).catch((e) => { console.warn('percorsi', e); });
 // Fra due versioni dello stesso giorno: il file di Google batte il diario del telefono, e il più lungo il più corto
 const peso = (v) => (v.d ? 0 : 1e6) + v.s.reduce((t, q) => t + q[4].length, 0);
 // L'ultimo giorno di un file di Google è raccontato a metà: fin dove arriva vale lui, dopo valgono i punti del telefono. t: il minuto in cui comincia il telefono
 const finoA = (v) => Math.max(0, ...v.s.map((q) => q[1] + q[2]), ...v.f.map((q) => q[3])), mezzo = (q) => q[1] + q[2] / 2;
-const conR = (v) => (v.r ? { r: v.r } : {});
+const conR = (v) => (v.r ? { r: v.r } : {}), conK = (v, da = 0) => { const l = (v.l || []).filter((q) => q[0] >= da); return { ...(v.k ? { k: v.k } : {}), ...(l.length ? { l } : {}) }; }; // k: quale telefono l'ha letta e quando. l: quanto si è camminato sul posto
 const soloGoogle = (v) => (v.d ? null : v.t === undefined ? v : { ...conR(v), s: v.s.filter((q) => mezzo(q) < v.t), f: v.f.filter((q) => q[2] < v.t) });
-const soloTelefono = (v) => (v.d ? v : v.t === undefined ? null : { ...conR(v), d: 1, s: v.s.filter((q) => mezzo(q) >= v.t), f: v.f.filter((q) => q[2] >= v.t) });
+const soloTelefono = (v) => (v.d ? v : v.t === undefined ? null : { ...conR(v), ...conK(v, v.t), d: 1, s: v.s.filter((q) => mezzo(q) >= v.t), f: v.f.filter((q) => q[2] >= v.t) });
 // Una lettura nuova batte la vecchia (r: con che versione è stata letta), purché racconti almeno la stessa parte di giornata
-export const LETTORE = 34; const coperto = (v) => v.s.reduce((t, q) => t + q[2], 0) + v.f.reduce((t, q) => t + q[3] - q[2], 0);
-const piuRicco = (a, b) => { if (!a || !b) return a || b; const ra = a.r || 0, rb = b.r || 0; if (ra !== rb) { const [n, w] = ra > rb ? [a, b] : [b, a]; if (coperto(n) >= coperto(w) * 0.7) return n; } return peso(b) > peso(a) ? b : a; };
+export const LETTORE = 35; const coperto = (v) => v.s.reduce((t, q) => t + q[2], 0) + v.f.reduce((t, q) => t + q[3] - q[2], 0);
+const piuRicco = (a, b) => { if (!a || !b) return a || b; const ra = a.r || 0, rb = b.r || 0; if (ra !== rb) { const [n, w] = ra > rb ? [a, b] : [b, a]; if (coperto(n) >= coperto(w) * 0.7) return n; } const [ia, ta] = (a.k || '').split('.'), [ib, tb] = (b.k || '').split('.'); if (ia && ia === ib && ta !== tb) { const [n, w] = parseInt(ta, 36) > parseInt(tb, 36) ? [a, b] : [b, a]; if (coperto(n) >= coperto(w) * 0.9) return n; } return peso(b) > peso(a) ? b : a; }; // lo stesso telefono, riletto più tardi, ne sa di più: una passeggiata al lavoro si capisce dopo qualche ora che è al lavoro
 const quantiPunti = (v) => v.s.reduce((t, q) => t + q[4].length, 0);
 function insieme(u, v) {
   if (u.u || v.u) return (u.u || 0) >= (v.u || 0) ? u : v; // corretta a mano: non si tocca più, vale l'ultima correzione
   const g = piuRicco(soloGoogle(u), soloGoogle(v)), d = piuRicco(soloTelefono(u), soloTelefono(v)); if (!g || !d) return g || d; if (d.r && quantiPunti(d) > quantiPunti(g) * 1.6 && coperto(d) >= coperto(g) * 0.8) return d; const t = finoA(g); // col percorso preciso il telefono ne sa più di Google if (t >= 1420) return g;
-  const s = d.s.filter((q) => mezzo(q) >= t); return s.length ? { ...(g.r ? { r: g.r } : {}), s: [...g.s, ...s], f: [...g.f, ...d.f.filter((q) => q[3] > t + 10).map((q) => [q[0], q[1], Math.max(q[2], t), q[3]])], t } : g;
+  const s = d.s.filter((q) => mezzo(q) >= t); return s.length ? { ...(g.r ? { r: g.r } : {}), ...conK(d, t), s: [...g.s, ...s], f: [...g.f, ...d.f.filter((q) => q[3] > t + 10).map((q) => [q[0], q[1], Math.max(q[2], t), q[3]])], t } : g;
 }
 // La stessa attività da due app (Garmin e Strava, per dire): resta quella che ne sa di più, e prende la strada o il battito dall'altra se le mancano
 const ricca = (a) => (a.p ? 4 : 0) + (a.x && a.x.b ? 2 : 0) + (a.da === 'garmin' ? 1.5 : 0) + (a.x && a.x.q ? 0.5 : 0);
 function senzaDoppie(l) { const o = []; l.slice().sort((a, b) => ricca(b) - ricca(a)).forEach((a) => { const z = o.find((b) => Math.min(a.o + a.min, b.o + b.min) - Math.max(a.o, b.o) > 0.6 * Math.max(3, Math.min(a.min, b.min))); if (!z || z.id === a.id) { o.push(a); return; } if (!z.p && a.p) z.p = a.p; if (z.x && !z.x.b && a.x && a.x.b) { z.x = { ...z.x, b: a.x.b }; z.b = z.b || a.b; z.bm = z.bm || a.bm; } if (!z.cal && a.cal) z.cal = a.cal; }); return o; }
 const volo = (a) => a.t === 'aereo', linea = (a) => a.t === 'linea', orologio = (a) => !volo(a) && !linea(a), conOrologio = (x, u, v) => { const m = new Map(); [u, v].forEach((z) => ((z && z.w) || []).forEach((a) => { const e = m.get(a.id); if (!e || (a.i || 0) > (e.i || 0)) m.set(a.id, a); })); const { w, ...resto } = x, l = [...m.values()].map((a) => ({ ...a })); return m.size ? { ...resto, w: [...l.filter((a) => !orologio(a)), ...senzaDoppie(l.filter(orologio))].sort((a, b) => a.o - b.o) } : resto; };
-function unisci(q, g) { let n = 0; for (const [k, v] of Object.entries(g)) { const u = q.g[k], x = conOrologio(u ? insieme(u, v) : v, u, v); if (!u || JSON.stringify(x) !== JSON.stringify(u)) { q.g[k] = x; n++; } } return n; }
+const nudo = (v) => { const { k, ...z } = v; return JSON.stringify(z); }; // riletta uguale: non si riscrive niente
+const mioId = () => { let i = leggiLS('gev.dispositivo', ''); if (!i) { i = Math.random().toString(36).slice(2, 9); scriviLS('gev.dispositivo', i); } return i; };
+// Quanti chilometri si è camminato sul posto fra un minuto e l'altro della giornata
+export const camminatoLi = (v, da = 0, al = 1440) => ((v && v.l) || []).reduce((s, q) => (q[0] >= da - 3 && q[0] <= al + 3 ? s + q[2] : s), 0);
+function unisci(q, g) { let n = 0; for (const [k, v] of Object.entries(g)) { const u = q.g[k], x = conOrologio(u ? insieme(u, v) : v, u, v); if (!u || nudo(x) !== nudo(u)) { q.g[k] = x; n++; } } return n; }
 export async function mettiPercorsi(giorni, diario = false) {
-  const per = new Map(); for (const [g, v] of Object.entries(giorni)) { const a = g.slice(0, 4); if (!per.has(a)) per.set(a, {}); per.get(a)[g] = { ...v, ...(diario ? { d: 1 } : {}), ...(v.u ? {} : { r: LETTORE }) }; }
+  const per = new Map(); for (const [g, v] of Object.entries(giorni)) { const a = g.slice(0, 4); if (!per.has(a)) per.set(a, {}); per.get(a)[g] = { ...v, ...(diario ? { d: 1, k: `${mioId()}.${Math.round(Date.now() / 1e3).toString(36)}` } : {}), ...(v.u ? {} : { r: LETTORE }) }; }
   let n = 0; for (const [a, g] of per) { const q = await leggi(a), k = unisci(q, pulisci({ g }).g); if (k) { n += k; q.sporco = true; await scrivi(a); } }
   if (n) { avvisa('percorsi'); mandaPercorsi(); } return n;
 }

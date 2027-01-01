@@ -7,7 +7,7 @@ import { dati, cambia, cambiaAnnullabile, USCITE, orario } from './dati.js';
 import { app, giornata } from './diario.js';
 import { MEZZI } from './mosse.js';
 import { passiDi, salitaDi, salitaStimata, haSalite, haPassi, quanti, leggiPassi, kmPiedi, kmStimati } from './passi.js';
-import { percorsoDi, tratteDelGiorno } from './percorsi.js';
+import { percorsoDi, tratteDelGiorno, camminatoLi } from './percorsi.js';
 import { profilo } from './quote.js';
 import { mappina } from './mappina.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
@@ -134,7 +134,7 @@ export function apriAttivita({ periodo = '', giorno = '', parte = '' } = {}) {
   async function caricaGiorno(q) {
     const v = await percorsoDi(q); if (!v || !(v.s.length || (v.w || []).length)) return { g: q }; await caricaLuoghi(); const l = tratteDelGiorno(v).filter((t) => t.punti.length > 1), z = dati.zona;
     const chiama = (p) => { const k = paeseDi(p[0], p[1], 15), c = luogo(p, k); return c ? c.n : z ? z.n : ''; }, soste = v.f.map(([lat, lon, da, al]) => ({ p: [lon, lat], da, al, n: chiama([lon, lat]) }));
-    const righe = [...l.filter((t) => t.km >= 0.3).map((t) => ({ o: t.o, m: t.m, km: t.km, min: t.min, lunga: t, t: dico(eTrek(q, t) ? 'Trekking' : t.m === 'altro' ? 'Spostamento' : MEZZI[t.m]) })), ...soste.map((t, i) => ({ o: t.da, t: t.n, q: t.da <= 5 && t.al >= 1435 ? dico('tutto il giorno') : t.da <= 5 ? tx`fino alle ${ora(t.al)}` : t.al >= 1435 || (q === oggi() && i === soste.length - 1) ? tx`dalle ${ora(t.da)}` : `${ora(t.da)} – ${ora(t.al)}` }))].sort((x, y) => x.o - y.o), unite = []; righe.forEach((t) => { const p = unite[unite.length - 1]; if (t.m && p && p.m === t.m && p.t === t.t) { p.km += t.km; p.min += t.min; if (t.lunga.km > p.lunga.km) p.lunga = t.lunga; } else unite.push(t); }); // due tratte in auto di fila sono un viaggio solo
+    const righe = [...l.filter((t) => t.km >= 0.3).map((t) => ({ o: t.o, m: t.m, km: t.km, min: t.min, lunga: t, t: dico(eTrek(q, t) ? 'Trekking' : t.m === 'altro' ? 'Spostamento' : MEZZI[t.m]) })), ...soste.map((t, i) => ({ o: t.da, t: t.n, q: t.da <= 5 && t.al >= 1435 ? dico('tutto il giorno') : t.da <= 5 ? tx`fino alle ${ora(t.al)}` : t.al >= 1435 || (q === oggi() && i === soste.length - 1) ? tx`dalle ${ora(t.da)}` : `${ora(t.da)} – ${ora(t.al)}`, li: camminatoLi(v, t.da, t.al) })).map((t) => (t.li >= 0.1 ? { ...t, q: t.q + tx`, ${uno(t.li)} km a piedi lì` } : t))].sort((x, y) => x.o - y.o), unite = []; righe.forEach((t) => { const p = unite[unite.length - 1]; if (t.m && p && p.m === t.m && p.t === t.t) { p.km += t.km; p.min += t.min; if (t.lunga.km > p.lunga.km) p.lunga = t.lunga; } else unite.push(t); }); // due tratte in auto di fila sono un viaggio solo
     unite.forEach((t) => { if (t.m) t.q = [`${uno(t.km)} km`, t.min ? tempo(t.min) : ''].filter(Boolean).join(', '); });
     const u = dati.uscite.filter((x) => x.g === q && !x.x).sort((x, y) => y.km - x.km)[0], pt = u ? puntiDi(u, l) : [], fuoco = pt.length > 3 ? pt : null, mappa = mappina({ linee: l, punti: soste.map((t) => [...t.p, t.n]), fuoco }), r = { g: q, linee: l, righe: unite, mappa, graf: null, scelta: null };
     if (fuoco) { const b = [[USCITE[u.t][0], pt], ['Tutto il giorno', null]].map(([t, p], i) => h('button.etichetta', { type: 'button', 'aria-pressed': String(!i), onclick: (e) => { mappa.inquadra(p); b.forEach((x) => x.setAttribute('aria-pressed', String(x === e.currentTarget))); } }, t)); r.scelta = h('div.etichette', { role: 'group', 'aria-label': 'Cosa guardare sulla mappa' }, b); }
