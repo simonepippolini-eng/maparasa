@@ -11,7 +11,8 @@ import { haSalute, svuotaSalute, caricaSalute } from './salute.js';
 const COMUNE = 'Nelle sue impostazioni cerca «Connessione Salute» e consenti tutto.';
 const MARCHI = [
   { n: 'Samsung Health', col: '#2f6bff', app: ['com.sec.android.app.shealth'], come: 'Nelle impostazioni di Samsung Health apri «Connessione Salute» e consenti tutto.' },
-  { n: 'Strava', col: '#fc5200', app: ['com.strava'], come: 'Scheda «Tu», l\'ingranaggio, «Gestisci app e dispositivi», «Connessione Salute». Manda tempo, distanza e calorie.' },
+  { n: 'Strava', col: '#fc5200', app: ['com.strava'], come: 'Qui non serve la tua password di Strava: lui passa i dati da Connessione Salute, che è già sul telefono. Si accende una volta sola, dentro Strava.',
+    passi: ['Apri Strava e tocca «Tu», in basso a destra', 'Tocca l\'ingranaggio, poi «Gestisci app e dispositivi»', 'Tocca «Connessione Salute» e consenti tutto', 'Torna qui: scarico da solo'], nota: 'Arrivano tempo, distanza e calorie. La strada Strava non la manda: se avevi il telefono con te ce l\'ho già io, altrimenti esporta l\'attività dal sito di Strava in .gpx o .fit e caricala da «Attività e vecchio archivio».' },
   { n: 'Google Health e Fitbit', col: '#12a5a5', app: ['com.fitbit.FitbitMobile', 'com.google.android.apps.fitness'], come: COMUNE },
   { n: 'Xiaomi e Amazfit', col: '#ff7a1a', app: ['com.mi.health', 'com.xiaomi.wearable', 'com.huami.watch.hmwatchmanager'], come: COMUNE },
   { n: 'OPPO e OnePlus', col: '#1f9d55', app: ['com.heytap.health.international'], come: COMUNE },
@@ -34,7 +35,7 @@ export function apriFonti() {
     if (!s) { fonti().then((q) => { s = q; if (!f.chiuso) f.ridisegna(); }); metti(c, [h('p.vuoto', 'Guardo…')]); return; }
     const m = memoria(), arriva = (z) => { const v = memoria().salute.app; return z.app.some((p) => p in v); }, c_e = (z) => z.app.some((p) => s.installate.includes(p)), rifai = async () => { s = await fonti(); if (!f.chiuso) f.ridisegna(); };
     const permesso = async () => { const r = await a.salute.collega().catch(() => null); if (r && r.bloccato) avviso('Android non me lo fa più chiedere: aprilo dalle impostazioni', { azione: 'Apri', fai: () => a.salute.apri(), ms: 12000 }); await rifai(); return s.salute; };
-    const collega = async (z) => { const era = s.salute; if (!era && !(await permesso())) return; const n = scarica(f); if (!era) await n; if (!f.chiuso && !arriva(z)) apriMarchio(z); };
+    const collega = async (z) => { if (!s.salute && !(await permesso())) return; if (!arriva(z)) apriMarchio(z, () => { if (!f.chiuso && !inCorso()) scarica(f); }); scarica(f); }; // prima si dice cosa fare, poi si scarica: lo scarico può durare minuti
     const riga = (z, si, sotto, tasto, fai) => h('div.marchio' + (si ? '.collegato' : ''), h('span.sigla', { style: `background:${z.col}`, 'aria-hidden': 'true' }, z.n[0]), h('div', h('b', z.n), h('small', sotto)), si ? h('button.fatta', { type: 'button', 'aria-label': tx`${z.n}: collegato`, onclick: fai }, icona('fatto', 18)) : h('button.collega', { type: 'button', onclick: fai }, tasto));
     const garmin = riga({ n: 'Garmin', col: '#0b7cc1' }, s.garmin, s.garmin ? (cosaNonVa() ? NO[cosaNonVa()] || NO.rete : 'Collegato: attività, strada, battito, sonno, HRV, Body Battery') : 'Attività con la strada, battito, sonno, HRV, Body Battery', 'Accedi', () => apriGarmin(rifai, () => scarica(f)));
     const tutti = MARCHI.slice().sort((x, y) => arriva(y) - arriva(x) || c_e(y) - c_e(x)), su = tutti.filter((z) => c_e(z) || arriva(z)), altri = tutti.filter((z) => !su.includes(z)), una = (z) => riga(z, s.salute && arriva(z), !s.puo ? 'Serve Android 14 o più nuovo' : s.salute && arriva(z) ? 'Collegato' : c_e(z) ? (s.salute ? 'Accendi l\'invio nella sua app' : 'È su questo telefono') : 'Non è su questo telefono', 'Collega', () => (s.salute && arriva(z) ? apriMarchio(z) : collega(z)));
@@ -45,8 +46,9 @@ export function apriFonti() {
   } }); caricaSalute().catch(() => {});
 }
 // Un marchio: cosa manca perché mandi i dati, e il pulsante che apre la sua app
-function apriMarchio(z) {
-  const a = app(); apriFoglio({ nome: 'marchio', titolo: z.n, vivo: false, corpo: (c, f) => { metti(c, [h('p.testo', 'Il permesso c\'è. Ora manca solo che la sua app mandi i dati: si accende una volta.'), h('p.testo', { style: 'margin-top:10px' }, z.come), h('div.righe-bottoni', bottone('.primario', 'via', tx`Apri ${z.n}`, async () => { for (const p of z.app) { const ok = await a.salute.app(p).then(() => true, () => false); if (ok) { chiudiFoglio(f); return; } } avviso(tx`${z.n} non è su questo telefono`); }), bottone('.secondario', null, 'Vedi cosa arriva', () => a.salute.apri()))]); } });
+function apriMarchio(z, ritorno = () => {}) {
+  const a = app(); let uscito = false; const torna = () => { if (document.visibilityState === 'hidden') uscito = true; else if (uscito) { uscito = false; ritorno(); } }; document.addEventListener('visibilitychange', torna);
+  apriFoglio({ nome: 'marchio', titolo: z.n, vivo: false, alChiudere: () => { setTimeout(() => document.removeEventListener('visibilitychange', torna), 12e5); }, corpo: (c, f) => { metti(c, [z.passi ? null : h('p.testo', 'Il permesso c\'è. Ora manca solo che la sua app mandi i dati: si accende una volta.'), h('p.testo', { style: 'margin-top:10px' }, z.come), z.passi ? h('ol.passi', z.passi.map((p) => h('li', p))) : null, z.nota ? h('p.piccolo-testo', { style: 'margin-top:12px' }, z.nota) : null, h('div.righe-bottoni', bottone('.primario', 'via', tx`Apri ${z.n}`, async () => { for (const p of z.app) { const ok = await a.salute.app(p).then(() => true, () => false); if (ok) { chiudiFoglio(f); return; } } avviso(tx`${z.n} non è su questo telefono`); }), bottone('.secondario', null, 'Vedi cosa arriva', () => a.salute.apri()))]); } });
 }
 // Garmin: si entra dal suo sito, e la chiave copiata l'app la trova da sola al ritorno
 function apriGarmin(rifai, scarica) {

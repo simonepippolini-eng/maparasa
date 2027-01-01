@@ -82,21 +82,24 @@ async function chiediUno(a, cosa) { stato = await a.chiedi(cosa); if ((cosa === 
 const daImpostazioni = (a) => avviso('Android non me lo fa più chiedere: attivalo tu dalle impostazioni', { azione: 'Apri', fai: () => a.impostazioni(), ms: 12000 });
 export async function rimedia(p) { const a = app(); if (!a) return; for (const cosa of p.cosa === 'posizione' ? ['posizione', 'sempre'] : [p.cosa]) { const s = await chiediUno(a, cosa); if (s.bloccato) { daImpostazioni(a); return; } if (PERMESSI.find((q) => q.cosa === cosa).manca(s)) return; } }
 export function apriPermessi({ alChiudere = () => {}, primo = false } = {}) {
-  const a = app(); if (!a || !stato) return false; scriviLS('gev.permessi', true); if (stato.esatta === false) scriviLS('gev.esatta', true); let lavora = false;
+  const a = app(); if (!a || !stato) return false; scriviLS('gev.permessi', true); if (stato.esatta === false) scriviLS('gev.esatta', true); let lavora = '', finito = false; const scelti = new Set(); // niente è già spuntato: sceglie la persona, e solo dopo Android chiede
   const torna = () => { if (document.visibilityState === 'visible' && !lavora) guardaPermessi().then(() => { if (!foglio.chiuso) foglio.ridisegna(); }); }; document.addEventListener('visibilitychange', torna);
   const foglio = apriFoglio({ nome: 'permessi', titolo: primo ? 'Prima di iniziare' : 'Cosa mi serve', tutto: true, classe: 'ingresso', vivo: false, alChiudere: () => { document.removeEventListener('visibilitychange', torna); alChiudere(); }, corpo: (c, f) => {
-    const m = mancanti(), tutti = PERMESSI.filter((p) => !p.c_e || p.c_e(stato));
-    const attiva = async () => {
-      if (lavora) return; lavora = true; f.ridisegna(); let bloccato = false;
-      try { for (const p of tutti) { if (!p.manca(stato)) continue; if (p.cosa === 'sempre' && !stato.posizione) continue; const s = await chiediUno(a, p.cosa); if (s.bloccato) bloccato = true; f.ridisegna(); } } catch (e) { /* resta com'è: si vede dalle spunte */ }
-      lavora = false; if (f.chiuso) return; f.ridisegna(); if (bloccato) daImpostazioni(a); if (mancanti().every((p) => p.cosa === 'esatta' || p.cosa === 'notifiche')) { avviso('Fatto: da adesso penso a tutto io'); setTimeout(() => chiudiFoglio(f), 900); }
+    const tutti = PERMESSI.filter((p) => !p.c_e || p.c_e(stato)), liberi = tutti.filter((p) => p.manca(stato)); [...scelti].forEach((k) => { if (!liberi.some((p) => p.cosa === k)) scelti.delete(k); });
+    // ad app chiusa, o esatta, senza la posizione non vuol dire niente: le spunte vanno insieme
+    const spunta = (p, si) => { if (si) { scelti.add(p.cosa); if ((p.cosa === 'sempre' || p.cosa === 'esatta') && !stato.posizione) scelti.add('posizione'); } else { scelti.delete(p.cosa); if (p.cosa === 'posizione') { scelti.delete('sempre'); scelti.delete('esatta'); } } finito = false; f.ridisegna(); };
+    const avanti = async () => {
+      if (lavora) return; if (!scelti.size) { chiudiFoglio(f); return; } let bloccato = false; const fila = tutti.filter((p) => scelti.has(p.cosa));
+      try { for (const p of fila) { if (!p.manca(stato)) continue; if (p.cosa === 'sempre' && !stato.posizione) continue; lavora = p.cosa; f.ridisegna(); const s = await chiediUno(a, p.cosa); if (s.bloccato) bloccato = true; } } catch (e) { /* resta com'è: si vede dalle spunte */ }
+      lavora = ''; if (f.chiuso) return; finito = true; const negati = fila.filter((p) => p.manca(stato)); scelti.clear(); f.ridisegna(); if (bloccato) { daImpostazioni(a); return; } if (!negati.length) { avviso('Fatto: da adesso penso a tutto io'); setTimeout(() => chiudiFoglio(f), 900); }
     };
-    const gravi = m.filter((p) => p.occhio);
-    metti(c, [h('div.dentro', h('img', { src: 'marchio.svg', alt: '', width: 72, height: 72 }), h('p.testo', 'Con questi permessi la mappa si riempie da sola: viaggi, percorsi, passi e dislivello. Quello che raccolgo resta sul telefono e nel tuo Drive.'),
-      tutti.map((p) => passo(p.ico, p.t, p.s, !p.manca(stato))),
-      gravi.length && !lavora && !primo ? h('div.occhio', { role: 'alert', style: 'margin-top:16px' }, icona('avviso', 24), h('p', gravi[0].occhio)) : null),
-      h('div.piede', m.length ? bottone('.primario', null, lavora ? 'Aspetto la tua risposta…' : m.length === 1 ? 'Dai il permesso' : 'Consenti tutto', attiva) : bottone('.primario', null, primo ? 'Continua' : 'Fatto', () => chiudiFoglio(f)), m.length ? bottone('.testuale', null, 'Non adesso', () => chiudiFoglio(f)) : null,
-        m.length ? h('p.piccolo-testo', 'Senza, resta un triangolo rosso sulla mappa: da lì li attivi quando vuoi.') : null)]);
+    const gravi = mancanti().filter((p) => p.occhio), riga = (p) => (!p.manca(stato) ? passo(p.ico, p.t, p.s, true) : h('label.passo.spunta' + (lavora === p.cosa ? '.adesso' : ''), h('span.segno', icona(p.ico)), h('div', h('h3', p.t), h('p.piccolo-testo', p.s)), h('input', { type: 'checkbox', checked: scelti.has(p.cosa), disabled: !!lavora, 'aria-label': p.t, onchange: (e) => spunta(p, e.target.checked) })));
+    metti(c, [h('div.dentro', h('img', { src: 'marchio.svg', alt: '', width: 72, height: 72 }), h('p.testo', liberi.length ? 'Spunta quello che vuoi: la mappa si riempie da sola con viaggi, percorsi, passi e dislivello. Quando tocchi «Avanti», Android te li chiede uno alla volta. Quello che raccolgo resta sul telefono e nel tuo Drive.' : 'Ho tutto quello che mi serve. Quello che raccolgo resta sul telefono e nel tuo Drive.'),
+      liberi.length > 1 && !lavora ? bottone('.testuale', null, scelti.size === liberi.length ? 'Togli tutte le spunte' : 'Spunta tutto', () => { if (scelti.size === liberi.length) scelti.clear(); else liberi.forEach((p) => scelti.add(p.cosa)); f.ridisegna(); }) : null,
+      tutti.map(riga),
+      gravi.length && !lavora && finito ? h('div.occhio', { role: 'alert', style: 'margin-top:16px' }, icona('avviso', 24), h('p', gravi[0].occhio)) : null),
+      h('div.piede', bottone('.primario', null, lavora ? 'Aspetto la tua risposta…' : !liberi.length ? (primo ? 'Continua' : 'Fatto') : scelti.size ? 'Avanti' : 'Continua senza', avanti, lavora ? { disabled: true } : {}),
+        liberi.length && !lavora ? h('p.piccolo-testo', 'Puoi cambiare idea quando vuoi: se manca qualcosa di importante, sulla mappa resta un triangolo rosso.') : null)]);
   } });
   return true;
 }

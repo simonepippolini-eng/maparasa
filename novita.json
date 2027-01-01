@@ -1,5 +1,19 @@
 [
   {
+    "v": "3.10",
+    "data": "2027-01-01",
+    "it": [
+      "Al primo avvio scegli tu i permessi, uno per uno, prima che Android te li chieda.",
+      "Strava: le istruzioni per collegarlo compaiono subito, passo per passo.",
+      "I punti sbagliati delle antenne non fanno più fare avanti e indietro ai tragitti."
+    ],
+    "en": [
+      "On first launch you choose the permissions yourself, one by one, before Android asks for them.",
+      "Strava: the steps to connect it show up right away.",
+      "Wrong points from cell towers no longer make journeys go back and forth."
+    ]
+  },
+  {
     "v": "3.9",
     "data": "2027-01-01",
     "it": [

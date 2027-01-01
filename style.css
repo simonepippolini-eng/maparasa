@@ -393,6 +393,7 @@ body.cornice #mappa { cursor: none; }
 /* posizione, spostamenti e passi: un permesso alla volta */
 .passo { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 16px 0; } .passo + .passo { border-top: 1px solid var(--linea); }
 .passo > .segno { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--piano-2); color: var(--oro-2); }
+.passo.spunta { grid-template-columns: 40px 1fr 30px; align-items: start; cursor: pointer; } .passo.spunta > input { width: 28px; height: 28px; margin: 6px 0 0; accent-color: var(--oro); cursor: pointer; } .passo.spunta.adesso > .segno { background: var(--oro); color: #1d1405; }
 .passo.fatto > .segno { background: var(--oro); color: #1d1405; }
 .passo h3 { font-size: 1.05rem; line-height: 1.35; margin: 0 0 4px; } .passo .righe-bottoni { margin-top: 12px; }
 /* spostamenti: casa, mete, casa */
@@ -475,7 +476,7 @@ button.mezzo { width: 100%; text-align: left; }
 .avanzamento { margin-bottom: 16px; } .avanzamento .barretta { height: 6px; } .avanzamento p { margin: 8px 0 0; } h3.domanda { font: 600 1.4rem/1.25 var(--titoli); margin: 0 0 8px; text-wrap: balance; } .etichette.grandi .etichetta { min-height: 48px; padding: 8px 18px; } .fondo-domande { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--linea); } p.con-mezzi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .con-mezzi span { margin-right: 8px; }
 .conto { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 12px; } .conto li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: center; } .conto .ico { color: var(--oro); } .catena-ampia { margin: 12px 0 4px; } .foglio-corpo section > h4 { margin: 18px 0 4px; }
 /* i permessi, prima di entrare */
-.ingresso .foglio-corpo { display: flex; flex-direction: column; } .ingresso .dentro { flex: 1; width: min(560px, 100%); margin: 0 auto; } .ingresso .dentro > img { display: block; margin: 4px 0 14px; } .ingresso .piede { position: sticky; bottom: 0; width: min(560px, 100%); margin: 18px auto 0; padding: 12px 0 calc(6px + var(--giu)); background: linear-gradient(transparent, var(--nero) 16px); display: grid; gap: 4px; justify-items: center; text-align: center; } .ingresso .piede .primario { width: 100%; }
+.ingresso .foglio-corpo { display: flex; flex-direction: column; padding-bottom: 0; } .ingresso .dentro { flex: 1; width: min(560px, 100%); margin: 0 auto; } .ingresso .dentro > img { display: block; margin: 4px 0 14px; } .ingresso .piede { position: sticky; bottom: 0; width: min(560px, 100%); margin: 18px auto 0; padding: 12px 0 calc(6px + var(--giu)); background: linear-gradient(transparent, var(--nero) 16px); display: grid; gap: 4px; justify-items: center; text-align: center; } .ingresso .piede .primario { width: 100%; }
 @media (min-width: 700px) { .misure { grid-template-columns: repeat(4, minmax(0, 1fr)); } .foglio:not(.tutto) .misure { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .anni { flex-wrap: nowrap; overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 2px 20px; scrollbar-width: none; } .anni::-webkit-scrollbar { display: none; } .anni .etichetta { flex: none; }
 

@@ -13,7 +13,9 @@ export function senzaSalti(P) {
   // Con un punto ogni venti minuti la velocità non basta: un punto solo, lontano, in mezzo a una sosta nello stesso posto non è un viaggio finché un secondo punto non lo conferma
   // Le celle possono alternarsi più volte di fila (casa, lontano, casa, lontano): basta che attorno, prima e dopo, ci siano altri punti nello stesso posto
   const fermo = (a, b, km) => distanzaKm(a.p, b.p) < Math.max(0.35, Math.min(1.2, km * 0.2)), attorno = (i, passo, km) => { let n = 0; for (let k = 1; k <= 6; k++) { const z = o[i + passo * k]; if (!z || Math.abs(z.t - o[i].t) > 12 * ORA) break; if (fermo(o[i], z, km)) n++; } return n; };
-  return o.filter((q, i) => { const a = o[i - 1], b = o[i + 1]; if (!a || !b || b.t - a.t >= 75 * MIN) return true; const km = distanzaKm(a.p, q.p); return !(km > 1.5 && fermo(a, b, km) && attorno(i - 1, -1, km) && attorno(i + 1, 1, km)); });
+  // andare avanti di due chilometri e tornare indietro, in due minuti, a cento all'ora: nessuno gira così, è un punto delle antenne
+  const punta = (a, q, b) => { if (b.t - a.t > 6 * MIN) return false; const x = distanzaKm(a.p, q.p), y = distanzaKm(q.p, b.p); return x > 0.4 && y > 0.4 && x + y > 2.5 * distanzaKm(a.p, b.p) + 0.4 && x / Math.max((q.t - a.t) / ORA, 1e-4) > 60 && y / Math.max((b.t - q.t) / ORA, 1e-4) > 60; };
+  return o.filter((q, i) => { const a = o[i - 1], b = o[i + 1]; if (a && b && punta(a, q, b)) return false; if (!a || !b || b.t - a.t >= 75 * MIN) return true; const km = distanzaKm(a.p, q.p); return !(km > 1.5 && fermo(a, b, km) && attorno(i - 1, -1, km) && attorno(i + 1, 1, km)); });
 }
 // ---------- A piedi o su un mezzo ----------
 const strada = (P, a, b) => { let k = 0; for (let i = a + 1; i <= b; i++) k += distanzaKm(P[i - 1].p, P[i].p); return k; };

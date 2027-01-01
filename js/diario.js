@@ -145,7 +145,7 @@ async function segnaUscite(x, dal) {
   if (!x.tratte.some((q) => q.m === 'piedi')) return; const note = new Set(dati.uscite.map((u) => u.g)); let nuove = (await usciteDi(x)).filter((u) => u.t !== 'bici' && u.km >= 5 && u.g >= dal && u.g < oggi() && !note.has(u.g) && !comodino(u)); const diG = new Set(); for (const u of nuove) { const p = await percorsoDi(u.g).catch(() => null); if (p && !p.d) diG.add(u.g); } nuove = nuove.filter((u) => !diG.has(u.g)); /* quel giorno l'ha già raccontato Google: le sue uscite ci sono */ if (nuove.length) cambia({ t: 'uscite', l: nuove });
 }
 // Il percorso di ogni giorno, dai punti del telefono. La prima volta con una versione che li legge meglio si ripassa l'ultimo mese e mezzo
-const RIPASSO = 5;
+const RIPASSO = 6;
 // Fra un punto e l'altro non si tira dritto: si segue la strada, che la mappa conosce. Quello già fatto si tiene da parte, così non si riscaricano le strade a ogni apertura. Senza rete si riprova la volta dopo.
 async function suStrade(l, dal) {
   const memo = leggiLS('gev.strade', {}) || {}, ora = {}, fine = Date.now() + 25000;

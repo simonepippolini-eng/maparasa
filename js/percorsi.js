@@ -21,7 +21,7 @@ const conR = (v) => (v.r ? { r: v.r } : {});
 const soloGoogle = (v) => (v.d ? null : v.t === undefined ? v : { ...conR(v), s: v.s.filter((q) => mezzo(q) < v.t), f: v.f.filter((q) => q[2] < v.t) });
 const soloTelefono = (v) => (v.d ? v : v.t === undefined ? null : { ...conR(v), d: 1, s: v.s.filter((q) => mezzo(q) >= v.t), f: v.f.filter((q) => q[2] >= v.t) });
 // Una lettura nuova batte la vecchia (r: con che versione è stata letta), purché racconti almeno la stessa parte di giornata
-export const LETTORE = 33; const coperto = (v) => v.s.reduce((t, q) => t + q[2], 0) + v.f.reduce((t, q) => t + q[3] - q[2], 0);
+export const LETTORE = 34; const coperto = (v) => v.s.reduce((t, q) => t + q[2], 0) + v.f.reduce((t, q) => t + q[3] - q[2], 0);
 const piuRicco = (a, b) => { if (!a || !b) return a || b; const ra = a.r || 0, rb = b.r || 0; if (ra !== rb) { const [n, w] = ra > rb ? [a, b] : [b, a]; if (coperto(n) >= coperto(w) * 0.7) return n; } return peso(b) > peso(a) ? b : a; };
 const quantiPunti = (v) => v.s.reduce((t, q) => t + q[4].length, 0);
 function insieme(u, v) {
