@@ -1,5 +1,19 @@
 [
   {
+    "v": "3.14",
+    "data": "2027-01-01",
+    "it": [
+      "I monumenti nel 3D hanno la loro forma: cupole, lanterne, guglie, colonnati e arcate, con altezze e colori della mappa. Il Parlamento di Budapest, il Pantheon, il Colosseo e il Duomo di Pavia adesso si riconoscono.",
+      "Alcuni sono modellati uno per uno: Duomo di Milano, le tre torri di CityLife, Torre Eiffel, Mole Antonelliana, Torre di Pisa, piramidi di Giza e altri. Ci sono anche i ponti, compresi il Ponte Coperto e il Ponte delle Catene.",
+      "Vetri che riflettono il cielo, pietra e metallo che prendono la luce giusta, e di sera le finestre accese."
+    ],
+    "en": [
+      "Landmarks in 3D now have their own shape: domes, lanterns, spires, colonnades and arcades, with heights and colours from the map. Budapest's Parliament, the Pantheon, the Colosseum and Pavia's cathedral are now recognisable.",
+      "Some are modelled one by one: Milan's cathedral, the three CityLife towers, the Eiffel Tower, Turin's Mole, the Leaning Tower of Pisa, the Giza pyramids and more. Bridges are in too, including Pavia's Covered Bridge and Budapest's Chain Bridge.",
+      "Glass reflects the sky, stone and metal catch the light properly, and windows light up in the evening."
+    ]
+  },
+  {
     "v": "3.13",
     "data": "2027-01-01",
     "it": [
