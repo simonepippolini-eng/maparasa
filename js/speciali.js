@@ -47,7 +47,7 @@ function duomoMilano(a, e) {
 export const SPECIALI = [
   { p: [9.15738, 45.47763], r: 60, alto: 1, fai: dritto }, { p: [9.15517, 45.47787], r: 50, alto: 1, fai: storto }, { p: [9.15666, 45.47886], r: 50, alto: 1, fai: curvo },
   { p: [9.19155, 45.46418], r: 70, grande: 1, fai: duomoMilano }, { p: [2.2945, 48.8583], r: 90, fai: eiffel, sempre: 62 }, { p: [10.39665, 43.72296], r: 25, fai: pisa, sempre: 8 }, { p: [7.69324, 45.06905], r: 40, fai: mole, sempre: 20 }, { p: [-74.0445, 40.6892], r: 40, fai: liberta, sempre: 12 },
-  { p: [-0.0865, 51.5045], r: 60, alto: 1, fai: affusolata(306, 0.07) }, { p: [-0.0803, 51.5145], r: 50, alto: 1, fai: cetriolo(180) }, { p: [12.9760, 55.6133], r: 50, alto: 1, fai: affusolata(190, 0.97, [226, 226, 224], 1.571) }, { p: [2.1895, 41.4034], r: 50, alto: 1, fai: cetriolo(144) },
+  { p: [-0.0865, 51.5045], r: 45, sempre: 27, fai: affusolata(306, 0.07) }, { p: [-0.0803, 51.5145], r: 50, alto: 1, fai: cetriolo(180) }, { p: [12.9760, 55.6133], r: 50, alto: 1, fai: affusolata(190, 0.97, [226, 226, 224], 1.571) }, { p: [2.1895, 41.4034], r: 50, alto: 1, fai: cetriolo(144) },
   { p: [31.1342, 29.9792], r: 120, fai: piramide(139), sempre: 115 }, { p: [31.1308, 29.9761], r: 120, fai: piramide(136), sempre: 107 }, { p: [31.1282, 29.9725], r: 80, fai: piramide(61), sempre: 51 }, { p: [2.33583, 48.86101], r: 25, fai: (a, e) => a.sezioni([[e.f, 0], [gira(e.f, e.c, 0.01), 21.6]], [170, 196, 210], 'vetro'), sempre: 17.5 },
   { p: [2.2950, 48.8738], r: 40, fai: arco(49.5, 14.6, 29.2), sempre: [22.4, 11] }, { p: [9.1725, 45.4757], r: 30, fai: arco(24.5, 7.3, 14.2), sempre: [12, 7] }, { p: [151.2152, -33.8570], r: 150, grande: 1, fai: opera }, { p: [12.10071, 42.41562], r: 60, fai: papi, nome: /papi/i },
 ];
