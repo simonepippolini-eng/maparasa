@@ -92,6 +92,7 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/auto3d.js`, `js/auto-luce.js` | L'auto del 3D: la forma costruita nel codice e come prende la luce, coi riflessi del paesaggio, i vetri, i fari nell'aria e il fumo |
 | `js/cinema.js` | A quadro finito: il mosso, l'alone delle luci forti, il colore da film |
 | `js/strade.js` | Asfalto, sterrato e gallerie lungo un percorso, dai riquadri di OpenFreeMap; ritrova la strada vera fra due punti lontani, anche a piedi e in bici: la usano il 3D e la mappa piccola |
+| `js/alberi.js`, `js/ombre.js` | Alberi del 3D (foglie, tronchi, tre forme secondo la distanza) e ombre vere del sole fra palazzi e alberi |
 | `js/edifici.js`, `js/speciali.js` | Edifici, ponti, lampioni e monumenti del 3D, dai riquadri di OpenFreeMap; i modelli su misura di quelli più famosi |
 | `js/foto-aeree.js`, `js/tempo-allora.js`, `js/atmosfera.js` | Per il 3D: le foto degli enti pubblici, il tempo che faceva quel giorno, il colore del cielo |
 | `js/trekking.js` | I trekking: riconosciuti dalla salita o scelti dalla persona, la sezione in Viaggi e l'interruttore dentro ogni camminata |
